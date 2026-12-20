@@ -162,6 +162,8 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
         <button class="sec" id="pickFile">Datei wählen</button>
       </div>
       <form class="card" id="recForm" hidden style="margin-top:14px">
+        <span class="l">Vorher anhören</span>
+        <audio id="rPreview" controls preload="metadata" style="width:100%"></audio>
         <span class="mono muted" id="recFileInfo"></span>
         <label class="l" for="rTitle">Titel</label>
         <input type="text" id="rTitle">
@@ -169,7 +171,7 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
           <div style="display:grid;gap:6px"><label class="l" for="rArea">Bereich</label><select id="rArea"></select></div>
           <div style="display:grid;gap:6px"><label class="l" for="rProj">Projekt</label><select id="rProj"></select></div>
         </div>
-        <div class="row"><button type="submit" id="rSave">Aufnahme speichern</button><button type="button" class="sec" id="rCancel">Abbrechen</button></div>
+        <div class="row"><button type="submit" id="rSave">Aufnahme speichern</button><button type="button" class="sec" id="rCancel">Verwerfen</button></div>
       </form>
       <h2>Alle Aufnahmen</h2>
       <div class="list" id="allRecs"></div>
@@ -384,11 +386,15 @@ function takeFile(e, recorded){
     ? "Aufnahme " + now.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"}) + ", " + now.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})
     : f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
   $("recFileInfo").textContent = `${f.name} · ${mb(f.size)}`;
-  $("recForm").hidden = false; $("rTitle").focus();
+  if(previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = URL.createObjectURL(f); $("rPreview").src = previewUrl;
+  $("recForm").hidden = false; $("recForm").scrollIntoView({behavior:"smooth", block:"start"});
 }
+let previewUrl = null;
+function clearPreview(){ const a = $("rPreview"); a.pause(); a.removeAttribute("src"); a.load(); if(previewUrl){ URL.revokeObjectURL(previewUrl); previewUrl = null; } }
 $("recFile").addEventListener("change", e=>takeFile(e, false));
 $("recCapture").addEventListener("change", e=>takeFile(e, true));
-$("rCancel").addEventListener("click", ()=>{ pendingFile=null; $("recFile").value=""; $("recCapture").value=""; $("recForm").hidden=true; });
+$("rCancel").addEventListener("click", ()=>{ clearPreview(); pendingFile=null; $("recFile").value=""; $("recCapture").value=""; $("recForm").hidden=true; });
 function probeDuration(blob){
   return new Promise(res=>{ const a = new Audio(), u = URL.createObjectURL(blob); const done = d=>{ URL.revokeObjectURL(u); res(isFinite(d)?d:0); };
     a.preload="metadata"; a.onloadedmetadata=()=>done(a.duration); a.onerror=()=>done(0); setTimeout(()=>done(0), 8000); a.src = u; });
@@ -401,7 +407,7 @@ $("recForm").addEventListener("submit", async e=>{
     await blobPut(id, pendingFile);
     const duration = await probeDuration(pendingFile);
     await put("recordings", id, {title:$("rTitle").value.trim()||pendingFile.name, area:$("rArea").value, projectId:$("rProj").value, fileName:pendingFile.name, size:pendingFile.size, duration, notes:[], ts:Date.now()});
-    pendingFile=null; $("recFile").value=""; $("recCapture").value=""; $("recForm").hidden=true; toast("Aufnahme gespeichert");
+    clearPreview(); pendingFile=null; $("recFile").value=""; $("recCapture").value=""; $("recForm").hidden=true; toast("Aufnahme gespeichert");
   }catch(err){ toast("Die Aufnahme konnte nicht gespeichert werden. Ist auf dem Handy genug Platz frei?"); }
   btn.disabled = false; btn.textContent = "Aufnahme speichern";
 });
