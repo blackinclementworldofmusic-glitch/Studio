@@ -1,5 +1,10 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#04332e;color:#f4efe0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Creative Companion Studio</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#04332e">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
 <meta name="claude:search" content="Eine Studio-App fürs Handy für Podcast, Songwriting, Aufnahmen und Gesangstraining. Man hält Ideen fest, verwaltet Projekte, nimmt Audio direkt am Gerät auf und setzt Notizen an Zeitstellen einer Aufnahme. Schlichte Oberfläche mit Tab-Leiste unten wie eine Android-App.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -161,6 +166,11 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
         <button id="recordNow">● Jetzt aufnehmen</button>
         <button class="sec" id="pickFile">Datei wählen</button>
       </div>
+      <div class="card" id="recorder" hidden style="margin-top:14px;justify-items:center;text-align:center">
+        <span class="l" style="color:var(--danger)">● Aufnahme läuft</span>
+        <span class="now" id="recClock" style="font-size:44px">00:00</span>
+        <button type="button" id="recStop" style="width:100%">Stopp</button>
+      </div>
       <form class="card" id="recForm" hidden style="margin-top:14px">
         <span class="l">Vorher anhören</span>
         <audio id="rPreview" controls preload="metadata" style="width:100%"></audio>
@@ -308,10 +318,10 @@ const byNew = (a,b)=>(b.ts||0)-(a.ts||0);
 
 function render(){
   const loading = mode === "loading";
-  $("sync").textContent = loading ? "LÄDT …" : mode === "db" ? "GESPEICHERT" : "NUR DIESES GERÄT";
+  $("sync").textContent = loading ? "LÄDT …" : mode === "db" ? "GESPEICHERT" : "AUF DEM HANDY";
   $("storeNote").textContent = mode === "db"
     ? "Ideen, Projekte und Notizen sind gespeichert. Audiodateien bleiben vorerst auf dem Gerät, auf dem du sie hochlädst."
-    : "Gerade wird nur in diesem Browser gespeichert.";
+    : "Alles wird auf diesem Handy gespeichert.";
 
   $("areas").innerHTML = Object.entries(AREAS).map(([k,a])=>{
     const n = data.ideas.filter(i=>i.area===k).length + data.projects.filter(p=>p.area===k).length;
@@ -377,7 +387,31 @@ $("pDelete").addEventListener("click", async ()=>{
 
 /* ---------- Aufnahmen ---------- */
 $("pickFile").addEventListener("click", ()=>$("recFile").click());
-$("recordNow").addEventListener("click", ()=>$("recCapture").click());
+/* In-App-Aufnahme, wo das Mikrofon erlaubt ist (installierte App); sonst der Rekorder des Handys */
+let mediaRec = null, recStream = null, recChunks = [], recT0 = 0, recTick = null, pendingDuration = 0;
+const canRecord = (()=>{ try{ return window.top===window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !!window.MediaRecorder; }catch(e){ return false; } })();
+async function startRecording(){
+  try{
+    recStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+  }catch(e){ toast("Kein Zugriff aufs Mikrofon. Ich öffne den Rekorder des Handys."); $("recCapture").click(); return; }
+  const type = ["audio/webm;codecs=opus","audio/mp4","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t)) || "";
+  mediaRec = new MediaRecorder(recStream, type ? {mimeType:type} : undefined);
+  recChunks = [];
+  mediaRec.ondataavailable = e=>{ if(e.data && e.data.size) recChunks.push(e.data); };
+  mediaRec.onstop = ()=>{
+    clearInterval(recTick); recStream.getTracks().forEach(t=>t.stop());
+    $("recorder").hidden = true; $("recordNow").disabled = false;
+    const mt = mediaRec.mimeType || type || "audio/webm", ext = mt.includes("mp4") ? "m4a" : "webm";
+    const file = new File(recChunks, `aufnahme.${ext}`, {type: mt});
+    pendingDuration = (Date.now()-recT0)/1000; mediaRec = null;
+    takeFile({target:{files:[file]}}, true);
+  };
+  mediaRec.start(1000); recT0 = Date.now();
+  $("recordNow").disabled = true; $("recForm").hidden = true; $("recorder").hidden = false; $("recClock").textContent = "00:00";
+  recTick = setInterval(()=>{ $("recClock").textContent = mmss((Date.now()-recT0)/1000); }, 250);
+}
+$("recStop").addEventListener("click", ()=>{ if(mediaRec && mediaRec.state!=="inactive") mediaRec.stop(); });
+$("recordNow").addEventListener("click", ()=>{ if(canRecord) startRecording(); else $("recCapture").click(); });
 function takeFile(e, recorded){
   const f = e.target.files && e.target.files[0]; if(!f) return;
   pendingFile = f;
@@ -392,8 +426,8 @@ function takeFile(e, recorded){
 }
 let previewUrl = null;
 function clearPreview(){ const a = $("rPreview"); a.pause(); a.removeAttribute("src"); a.load(); if(previewUrl){ URL.revokeObjectURL(previewUrl); previewUrl = null; } }
-$("recFile").addEventListener("change", e=>takeFile(e, false));
-$("recCapture").addEventListener("change", e=>takeFile(e, true));
+$("recFile").addEventListener("change", e=>{ pendingDuration = 0; takeFile(e, false); });
+$("recCapture").addEventListener("change", e=>{ pendingDuration = 0; takeFile(e, true); });
 $("rCancel").addEventListener("click", ()=>{ clearPreview(); pendingFile=null; $("recFile").value=""; $("recCapture").value=""; $("recForm").hidden=true; });
 function probeDuration(blob){
   return new Promise(res=>{ const a = new Audio(), u = URL.createObjectURL(blob); const done = d=>{ URL.revokeObjectURL(u); res(isFinite(d)?d:0); };
@@ -405,7 +439,7 @@ $("recForm").addEventListener("submit", async e=>{
   try{
     const id = newId("r");
     await blobPut(id, pendingFile);
-    const duration = await probeDuration(pendingFile);
+    const duration = (await probeDuration(pendingFile)) || pendingDuration;
     await put("recordings", id, {title:$("rTitle").value.trim()||pendingFile.name, area:$("rArea").value, projectId:$("rProj").value, fileName:pendingFile.name, size:pendingFile.size, duration, notes:[], ts:Date.now()});
     clearPreview(); pendingFile=null; $("recFile").value=""; $("recCapture").value=""; $("recForm").hidden=true; toast("Aufnahme gespeichert");
   }catch(err){ toast("Die Aufnahme konnte nicht gespeichert werden. Ist auf dem Handy genug Platz frei?"); }
@@ -508,7 +542,13 @@ async function askAI(q){
   if(busy){ busy.abort(); }
   say(q, true);
   const out = say("…");
-  if(!sample){ out.textContent = offline(q); return; }
+  if(!sample){
+    const full = `${SYSTEM}\n\nGEDÄCHTNIS:\n${memory()}\n\nANFRAGE:\n${q}`;
+    try{ await navigator.clipboard.writeText(full); }catch(e){}
+    out.textContent = "Ich öffne Claude mit deinem Prompt und deinem Gedächtnis. Falls das Feld dort leer ist: lange drücken und „Einfügen“ wählen, der Text ist kopiert.";
+    const a = document.createElement("a"); a.href = "https://claude.ai/new?q=" + encodeURIComponent(full.slice(0, 6000)); a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove();
+    return;
+  }
   history.push({role:"user", content:q});
   const msgs = history.slice(-12).map((m,i,arr)=> i===arr.length-1 ? {role:"user", content:`${SYSTEM}\n\nGEDÄCHTNIS:\n${memory()}\n\nANFRAGE:\n${m.content}`} : m);
   if(msgs[0].role!=="user") msgs.shift();
@@ -537,8 +577,11 @@ $("ideaAsk").addEventListener("click", ()=>{
   t.value = ""; askAI(`${text}\n\n(Bereich: ${AREAS[$("ideaArea").value].name})`);
 });
 (async ()=>{ try{ sample = window.claude && window.claude.use ? await window.claude.use("sample") : null; }catch(e){ sample = null; }
-  if(!sample) $("chatLead").textContent = "Die KI ist in dieser Ansicht nicht verfügbar. Öffne die App über claude.ai.";
+  if(!sample) $("chatLead").textContent = "Schreib einen Prompt. Ich öffne damit Claude, zusammen mit deinen Ideen, Projekten und Notizen.";
 })();
+
+/* ---------- Installierte App: immer die neueste Version laden ---------- */
+try{ if(window.top===window && "serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{}); }catch(e){}
 
 /* ---------- Start ---------- */
 areaOptions($("ideaArea")); areaOptions($("pArea")); areaOptions($("rArea"));
