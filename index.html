@@ -1,0 +1,524 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Creative Companion Studio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: Handy zuerst – eine schmale Spalte, feste Tab-Leiste unten wie in einer Android-App */
+:root{
+  --bg:#eef0f2; --surface:#f8f9fa; --line:#d9dde2; --ink:#1c2229; --muted:#5d6670;
+  --accent:#2f6f73; --accent-ink:#f8f9fa; --accent-soft:#2f6f7318; --danger:#a8443a;
+  --podcast:#b0663a; --song:#6b5fa8; --audio:#2f6f73; --voice:#a84f6a;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --body:"Figtree",ui-sans-serif,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14181c; --surface:#1b2025; --line:#2c333a; --ink:#e7eaed; --muted:#98a2ac;
+  --accent:#6fb5b8; --accent-ink:#0f1417; --accent-soft:#6fb5b822; --danger:#e08a80;
+  --podcast:#d99366; --song:#a59ae0; --audio:#6fb5b8; --voice:#d98aa2; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14181c; --surface:#1b2025; --line:#2c333a; --ink:#e7eaed; --muted:#98a2ac;
+  --accent:#6fb5b8; --accent-ink:#0f1417; --accent-soft:#6fb5b822; --danger:#e08a80;
+  --podcast:#d99366; --song:#a59ae0; --audio:#6fb5b8; --voice:#d98aa2; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0 calc(96px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:560px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:18px 4px}
+.brand{font:700 17px/1 var(--display);letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.meter{display:flex;gap:2px;align-items:flex-end;height:16px}
+.meter i{width:3px;background:var(--accent);border-radius:1px}
+.sync{font:500 11px var(--mono);color:var(--muted);letter-spacing:.04em}
+h1{font:700 32px/1.1 var(--display);letter-spacing:-.02em;margin:20px 0 6px;text-wrap:balance}
+h2{font:600 12px/1 var(--body);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:36px 0 12px;display:flex;align-items:center;gap:8px}
+h3{font:600 18px/1.25 var(--display);margin:0;text-wrap:balance;overflow-wrap:anywhere}
+.lead{color:var(--muted);margin:0;max-width:60ch}
+.mono{font-family:var(--mono);font-size:12px;font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.l{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
+textarea,input[type=text],select{width:100%;font:16px var(--body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{resize:vertical;min-height:72px;line-height:1.5}
+.card textarea.bare{border:0;background:transparent;padding:0}
+textarea::placeholder,input::placeholder{color:var(--muted)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row > select{flex:1;min-width:0;width:auto}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+button{font:600 15px var(--body);border:0;border-radius:10px;padding:11px 16px;cursor:pointer;background:var(--accent);color:var(--accent-ink);min-height:44px}
+button.sec{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+button.ghost{background:transparent;color:var(--muted);padding:8px 10px;min-height:40px;font-weight:500}
+button.danger{background:transparent;color:var(--danger);box-shadow:inset 0 0 0 1px var(--line)}
+button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.spacer{flex:1}
+.area{text-align:left;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:2px;font-weight:400;min-height:0}
+.area b{font:600 16px var(--display);display:flex;align-items:center;gap:8px}
+.area b::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+.area span{color:var(--muted);font-size:13px}
+.list{display:grid;border-top:1px solid var(--line)}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line);background:none;color:inherit;text-align:left;font-weight:400;border-radius:0;min-height:0;width:100%}
+.dot{width:8px;height:8px;border-radius:50%;margin-top:8px;background:var(--c)}
+.item p{margin:0;overflow-wrap:anywhere}
+.meta{color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;margin-top:2px;align-items:center}
+.tag{font:500 10.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+.status{font:500 11px var(--mono);border-radius:999px;padding:2px 9px;white-space:nowrap}
+.status[data-s="Idee"]{color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.status[data-s="In Arbeit"]{color:var(--accent);background:var(--accent-soft)}
+.status[data-s="Fertig"]{color:var(--accent-ink);background:var(--accent)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:none}
+.chip{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line);font-weight:500;padding:6px 14px;border-radius:999px;white-space:nowrap;min-height:36px;font-size:14px}
+.chip[aria-pressed="true"]{color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.empty{color:var(--muted);padding:20px 0;margin:0}
+.player audio{width:100%}
+.now{font:500 28px/1 var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.notes{display:grid;gap:0;border-top:1px solid var(--line)}
+.note-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ts{font:500 13px var(--mono);font-variant-numeric:tabular-nums;color:var(--accent);background:var(--accent-soft);padding:6px 10px;min-height:36px;border-radius:8px}
+.note-row p{margin:0;overflow-wrap:anywhere}
+.banner{font-size:14px;color:var(--muted);border-left:2px solid var(--line);padding:2px 0 2px 12px;margin:16px 0 0}
+.chat{display:grid;gap:12px;margin-top:20px}
+.msg{max-width:88%;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);overflow-wrap:anywhere}
+.msg.me{justify-self:end;background:var(--accent-soft);border-color:transparent}
+.chatbar{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom,0px));margin-top:16px;display:flex;gap:8px;background:var(--bg);padding-block:8px}
+.chatbar input{flex:1;min-width:0}
+nav.tabs{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);
+  padding:4px max(8px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+nav.tabs a{display:grid;justify-items:center;gap:2px;padding:8px 0 6px;color:var(--muted);text-decoration:none;font-size:11.5px;font-weight:500;border-radius:10px}
+nav.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs a[aria-current="page"]{color:var(--ink)}
+nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:9;max-width:calc(100% - 32px)}
+@media (min-width:720px){ .wrap{max-width:640px} nav.tabs{max-width:640px;margin:0 auto;border:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0} }
+@media (prefers-reduced-motion:no-preference){.item{animation:in .22s ease-out both}@keyframes in{from{transform:translateY(4px)}to{transform:none}}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="meter" aria-hidden="true"><i style="height:6px"></i><i style="height:12px"></i><i style="height:16px"></i><i style="height:9px"></i></span>Creative Companion</div>
+    <span class="sync" id="sync">LÄDT …</span>
+  </header>
+
+  <!-- START -->
+  <main data-view="start">
+    <h1 id="greet">Willkommen im Studio</h1>
+    <p class="lead">Halte fest, was dir gerade einfällt. Alles landet im gemeinsamen Gedächtnis.</p>
+    <form class="card" id="captureForm" style="margin-top:22px">
+      <label class="l" for="ideaText">Neue Idee</label>
+      <textarea class="bare" id="ideaText" placeholder="z. B. Hook-Zeile für den Refrain, Thema für die nächste Folge …"></textarea>
+      <div class="row">
+        <label class="l" for="ideaArea">Bereich</label>
+        <select id="ideaArea"></select>
+        <button type="submit">Speichern</button>
+      </div>
+    </form>
+    <h2>Deine vier Bereiche</h2>
+    <div class="grid2" id="areas"></div>
+    <h2>Aktive Projekte</h2>
+    <div class="list" id="startProjects"></div>
+    <h2>Zuletzt festgehalten</h2>
+    <div class="list" id="recent"></div>
+  </main>
+
+  <!-- IDEEN -->
+  <main data-view="ideen" hidden>
+    <h1>Ideen</h1>
+    <p class="lead">Alle Einfälle aus den vier Bereichen, neueste zuerst.</p>
+    <h2>Bereich</h2>
+    <div class="chips" id="chips"></div>
+    <div class="list" id="allIdeas"></div>
+  </main>
+
+  <!-- PROJEKTE -->
+  <main data-view="projekte" hidden>
+    <div class="row" style="margin-top:20px"><h1 style="margin:0">Projekte</h1><span class="spacer"></span><button id="newProj">Neues Projekt</button></div>
+    <form class="card" id="projForm" hidden style="margin-top:18px">
+      <label class="l" for="pTitle">Titel</label>
+      <input type="text" id="pTitle" placeholder="z. B. Song „Nachtzug“">
+      <div class="grid2">
+        <div style="display:grid;gap:6px"><label class="l" for="pArea">Bereich</label><select id="pArea"></select></div>
+        <div style="display:grid;gap:6px"><label class="l" for="pStatus">Status</label><select id="pStatus"><option>Idee</option><option>In Arbeit</option><option>Fertig</option></select></div>
+      </div>
+      <label class="l" for="pNext">Nächster Schritt</label>
+      <input type="text" id="pNext" placeholder="z. B. Strophe 2 fertig schreiben">
+      <label class="l" for="pNotes">Notizen</label>
+      <textarea id="pNotes" placeholder="Gedanken, Akkorde, Gäste, Termine …"></textarea>
+      <div class="row"><button type="submit">Speichern</button><button type="button" class="sec" id="pCancel">Abbrechen</button><span class="spacer"></span><button type="button" class="danger" id="pDelete" hidden>Löschen</button></div>
+    </form>
+    <h2>Bereich</h2>
+    <div class="chips" id="projChips"></div>
+    <div class="list" id="allProjects"></div>
+  </main>
+
+  <!-- AUFNAHMEN -->
+  <main data-view="aufnahmen" hidden>
+    <div id="recList">
+      <h1>Aufnahmen</h1>
+      <p class="lead">Lade eine Datei aus dem Samsung-Sprachrekorder oder deinem Dateimanager hoch und setze Notizen an genau die richtige Stelle.</p>
+      <div class="row" style="margin-top:18px">
+        <label for="recFile" class="sr" hidden>Audio-Datei</label>
+        <input type="file" id="recFile" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac,.flac" hidden>
+        <button id="pickFile">Audio-Datei wählen</button>
+      </div>
+      <form class="card" id="recForm" hidden style="margin-top:14px">
+        <span class="mono muted" id="recFileInfo"></span>
+        <label class="l" for="rTitle">Titel</label>
+        <input type="text" id="rTitle">
+        <div class="grid2">
+          <div style="display:grid;gap:6px"><label class="l" for="rArea">Bereich</label><select id="rArea"></select></div>
+          <div style="display:grid;gap:6px"><label class="l" for="rProj">Projekt</label><select id="rProj"></select></div>
+        </div>
+        <div class="row"><button type="submit" id="rSave">Aufnahme speichern</button><button type="button" class="sec" id="rCancel">Abbrechen</button></div>
+      </form>
+      <h2>Alle Aufnahmen</h2>
+      <div class="list" id="allRecs"></div>
+    </div>
+    <div id="recDetail" hidden>
+      <button class="ghost" id="recBack" style="margin-top:12px;padding-left:0">← Alle Aufnahmen</button>
+      <h1 id="dTitle" style="margin-top:8px"></h1>
+      <div class="meta mono" id="dMeta"></div>
+      <div class="card player" style="margin-top:18px">
+        <audio id="dAudio" controls preload="metadata"></audio>
+        <p class="empty" id="dMissing" hidden style="padding:4px 0">Die Audiodatei liegt nur auf dem Gerät, auf dem du sie hochgeladen hast. Deine Notizen siehst du trotzdem.</p>
+        <div class="row" style="align-items:baseline"><span class="l">Position</span><span class="now" id="dNow">00:00</span></div>
+        <form id="noteForm" style="display:grid;gap:8px">
+          <label class="l" for="noteText">Notiz an dieser Stelle</label>
+          <input type="text" id="noteText" placeholder="z. B. Gitarre zu laut, Ton zu tief …" autocomplete="off">
+          <button type="submit" id="noteBtn">Notiz bei 00:00 setzen</button>
+        </form>
+      </div>
+      <h2>Notizen</h2>
+      <div class="notes" id="dNotes"></div>
+      <div class="row" style="margin-top:28px"><span class="spacer"></span><button class="danger" id="recDelete">Aufnahme löschen</button></div>
+    </div>
+  </main>
+
+  <!-- CHAT -->
+  <main data-view="chat" hidden>
+    <h1>KI-Chat</h1>
+    <p class="lead">Vorschau: So wird sich der Chat anfühlen. Die echte KI wird in Etappe 5 angeschlossen.</p>
+    <div class="chat" id="chatLog"></div>
+    <form class="chatbar" id="chatForm">
+      <label for="chatInput" hidden>Nachricht</label>
+      <input type="text" id="chatInput" placeholder="Frag dein Studio …" autocomplete="off">
+      <button type="submit">Senden</button>
+    </form>
+  </main>
+
+  <p class="banner" id="storeNote">Prototyp · Etappe 2.</p>
+</div>
+
+<nav class="tabs" aria-label="Hauptnavigation">
+  <a href="#start"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M10 20v-5h4v5"/></svg>Start</a>
+  <a href="#ideen"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Ideen</a>
+  <a href="#projekte"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Projekte</a>
+  <a href="#aufnahmen"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>Aufnahmen</a>
+  <a href="#chat"><svg viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>Chat</a>
+</nav>
+
+<script>
+const AREAS = {
+  podcast:{name:"Podcast", hint:"Folgen, Themen, Gäste", c:"var(--podcast)"},
+  song:{name:"Songwriting", hint:"Texte, Hooks, Akkorde", c:"var(--song)"},
+  audio:{name:"Aufnahmen", hint:"Takes, Mixe, Sounds", c:"var(--audio)"},
+  voice:{name:"Gesangstraining", hint:"Übungen, Fortschritt", c:"var(--voice)"}
+};
+const COLLS = ["ideas","projects","recordings"];
+const data = {ideas:[], projects:[], recordings:[]};
+const $ = id => document.getElementById(id);
+let db = null, mode = "loading";
+let ideaFilter = "alle", projFilter = "alle", editProj = null, openRec = null, pendingFile = null;
+
+/* ---------- Helfer ---------- */
+function esc(s){ const d=document.createElement("div"); d.textContent = s==null ? "" : String(s); return d.innerHTML; }
+function mmss(t){ t = Math.max(0, Math.floor(t||0)); return String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0"); }
+function ago(ts){
+  const m = Math.round((Date.now()-ts)/6e4);
+  if(m < 1) return "gerade eben"; if(m < 60) return `vor ${m} Min.`;
+  const h = Math.round(m/60); if(h < 24) return `vor ${h} Std.`;
+  const d = Math.round(h/24); return d === 1 ? "gestern" : `vor ${d} Tagen`;
+}
+function mb(b){ return (b/1048576).toFixed(1).replace(".", ",")+" MB"; }
+function newId(p){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+let toastT;
+function toast(msg){
+  let t = document.querySelector(".toast"); if(!t){ t = document.createElement("div"); t.className="toast"; t.setAttribute("role","status"); document.body.appendChild(t); }
+  t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(()=>t.hidden = true, 2600);
+}
+function areaOptions(sel, withNone){
+  sel.innerHTML = (withNone?'<option value="">Allgemein</option>':'') + Object.entries(AREAS).map(([k,a])=>`<option value="${k}">${a.name}</option>`).join("");
+}
+
+/* ---------- Speicher: Datenbank des Prototyps, sonst dieser Browser ---------- */
+const LS = "cc-store-v2";
+function localLoad(){ try{ const r = JSON.parse(localStorage.getItem(LS)||"null"); if(r) COLLS.forEach(c=>data[c] = r[c]||[]); }catch(e){} }
+function localSave(){ try{ localStorage.setItem(LS, JSON.stringify(data)); }catch(e){} }
+async function put(coll, id, obj){
+  const body = Object.assign({}, obj); delete body.id;
+  if(db){
+    try{ await db.collection(coll).doc(id).set(body); }
+    catch(e){ toast("Konnte nicht speichern. Prüfe deine Verbindung und versuche es noch einmal."); throw e; }
+  } else {
+    const arr = data[coll], i = arr.findIndex(x=>x.id===id), doc = Object.assign({id}, body);
+    if(i >= 0) arr[i] = doc; else arr.push(doc);
+    localSave(); render();
+  }
+}
+async function del(coll, id){
+  if(db){ try{ await db.collection(coll).doc(id).delete(); }catch(e){ toast("Konnte nicht löschen. Versuche es noch einmal."); throw e; } }
+  else { data[coll] = data[coll].filter(x=>x.id!==id); localSave(); render(); }
+}
+
+/* Audio-Dateien bleiben auf diesem Gerät (IndexedDB) */
+function idb(){ return new Promise((res,rej)=>{ const r = indexedDB.open("cc-audio",1); r.onupgradeneeded=()=>r.result.createObjectStore("files"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function blobOp(modeRW, fn){ const d = await idb(); return new Promise((res,rej)=>{ const tx = d.transaction("files", modeRW); const req = fn(tx.objectStore("files")); tx.oncomplete=()=>res(req && req.result); tx.onerror=()=>rej(tx.error); }); }
+const blobPut = (id,b) => blobOp("readwrite", s=>s.put(b,id));
+const blobGet = id => blobOp("readonly", s=>s.get(id));
+const blobDel = id => blobOp("readwrite", s=>s.delete(id));
+
+/* ---------- Darstellung ---------- */
+function ideaHTML(i){
+  const a = AREAS[i.area] || AREAS.song;
+  return `<div class="item" style="--c:${a.c}"><span class="dot"></span>
+    <div><p>${esc(i.text)}</p><div class="meta mono"><span>${a.name}</span><span>${ago(i.ts)}</span>${i.ex?'<span class="tag">Beispiel</span>':''}</div></div>
+    <button class="ghost" data-del-idea="${esc(i.id)}" aria-label="Idee löschen">Löschen</button></div>`;
+}
+function projHTML(p){
+  const a = AREAS[p.area] || AREAS.song;
+  const recs = data.recordings.filter(r=>r.projectId===p.id).length;
+  return `<button class="item" style="--c:${a.c}" data-edit-proj="${esc(p.id)}"><span class="dot"></span>
+    <div><h3>${esc(p.title)}</h3>${p.next?`<p class="muted" style="font-size:14px;margin-top:2px">Nächster Schritt: ${esc(p.next)}</p>`:''}
+    <div class="meta mono"><span>${a.name}</span>${recs?`<span>${recs} ${recs===1?"Aufnahme":"Aufnahmen"}</span>`:''}${p.ex?'<span class="tag">Beispiel</span>':''}</div></div>
+    <span class="status" data-s="${esc(p.status||"Idee")}">${esc(p.status||"Idee")}</span></button>`;
+}
+function recHTML(r){
+  const a = AREAS[r.area] || AREAS.audio, n = (r.notes||[]).length;
+  const proj = data.projects.find(p=>p.id===r.projectId);
+  return `<button class="item" style="--c:${a.c}" data-open-rec="${esc(r.id)}"><span class="dot"></span>
+    <div><h3>${esc(r.title)}</h3><div class="meta mono"><span>${mmss(r.duration)}</span><span>${n} ${n===1?"Notiz":"Notizen"}</span>${proj?`<span>${esc(proj.title)}</span>`:`<span>${a.name}</span>`}</div></div>
+    <span class="mono muted">${ago(r.ts)}</span></button>`;
+}
+function chipsHTML(current, attr){
+  return ["alle", ...Object.keys(AREAS)].map(k=>`<button class="chip" ${attr}="${k}" aria-pressed="${current===k}">${k==="alle"?"Alle":AREAS[k].name}</button>`).join("");
+}
+const byNew = (a,b)=>(b.ts||0)-(a.ts||0);
+
+function render(){
+  const loading = mode === "loading";
+  $("sync").textContent = loading ? "LÄDT …" : mode === "db" ? "GESPEICHERT" : "NUR DIESES GERÄT";
+  $("storeNote").textContent = mode === "db"
+    ? "Prototyp · Etappe 2. Ideen, Projekte und Notizen sind gespeichert. Audiodateien bleiben vorerst auf dem Gerät, auf dem du sie hochlädst."
+    : "Prototyp · Etappe 2. Gerade wird nur in diesem Browser gespeichert.";
+
+  $("areas").innerHTML = Object.entries(AREAS).map(([k,a])=>{
+    const n = data.ideas.filter(i=>i.area===k).length + data.projects.filter(p=>p.area===k).length;
+    return `<button class="area" style="--c:${a.c}" data-area="${k}"><b>${a.name}</b><span>${a.hint}</span><span class="mono">${n} ${n===1?"Eintrag":"Einträge"}</span></button>`;
+  }).join("");
+
+  const ideas = data.ideas.slice().sort(byNew);
+  const emptyIdeas = loading ? '<p class="empty">Deine Ideen werden geladen …</p>' : '<p class="empty">Noch keine Ideen. Schreib oben deine erste.</p>';
+  $("recent").innerHTML = ideas.slice(0,4).map(ideaHTML).join("") || emptyIdeas;
+  $("chips").innerHTML = chipsHTML(ideaFilter, "data-filter");
+  const shown = ideas.filter(i=>ideaFilter==="alle"||i.area===ideaFilter);
+  $("allIdeas").innerHTML = shown.map(ideaHTML).join("") || (loading ? emptyIdeas : '<p class="empty">In diesem Bereich gibt es noch keine Ideen.</p>');
+
+  const projs = data.projects.slice().sort(byNew);
+  const active = projs.filter(p=>p.status!=="Fertig").slice(0,3);
+  $("startProjects").innerHTML = active.map(projHTML).join("") || '<p class="empty">Noch keine aktiven Projekte. Leg unter „Projekte“ dein erstes an.</p>';
+  $("projChips").innerHTML = chipsHTML(projFilter, "data-pfilter");
+  const pShown = projs.filter(p=>projFilter==="alle"||p.area===projFilter);
+  $("allProjects").innerHTML = pShown.map(projHTML).join("") || '<p class="empty">Hier gibt es noch keine Projekte. Tippe auf „Neues Projekt“.</p>';
+
+  const recs = data.recordings.slice().sort(byNew);
+  $("allRecs").innerHTML = recs.map(recHTML).join("") || '<p class="empty">Noch keine Aufnahmen. Wähle oben eine Audio-Datei von deinem Handy.</p>';
+  const rp = $("rProj"), keep = rp.value;
+  rp.innerHTML = '<option value="">Kein Projekt</option>' + projs.map(p=>`<option value="${esc(p.id)}">${esc(p.title)}</option>`).join("");
+  rp.value = keep;
+
+  if(openRec) renderDetail();
+}
+
+/* ---------- Start & Ideen ---------- */
+function greet(){ const h = new Date().getHours(); $("greet").textContent = h<11 ? "Guten Morgen" : h<18 ? "Schönen Nachmittag" : "Guten Abend"; }
+$("captureForm").addEventListener("submit", async e=>{
+  e.preventDefault();
+  const t = $("ideaText"), text = t.value.trim(); if(!text){ t.focus(); return; }
+  try{ await put("ideas", newId("i"), {area:$("ideaArea").value, text, ts:Date.now()}); t.value=""; toast("Idee gespeichert"); }catch(e){}
+});
+
+/* ---------- Projekte ---------- */
+function openProjForm(p){
+  editProj = p ? p.id : "new";
+  $("pTitle").value = p ? p.title : ""; $("pArea").value = p ? p.area : "song";
+  $("pStatus").value = p ? (p.status||"Idee") : "Idee"; $("pNext").value = p ? (p.next||"") : ""; $("pNotes").value = p ? (p.notes||"") : "";
+  $("pDelete").hidden = !p; $("projForm").hidden = false; $("pTitle").focus();
+  $("projForm").scrollIntoView({behavior:"smooth", block:"start"});
+}
+function closeProjForm(){ editProj = null; $("projForm").hidden = true; }
+$("newProj").addEventListener("click", ()=>openProjForm(null));
+$("pCancel").addEventListener("click", closeProjForm);
+$("projForm").addEventListener("submit", async e=>{
+  e.preventDefault();
+  const title = $("pTitle").value.trim(); if(!title){ $("pTitle").focus(); toast("Gib dem Projekt einen Titel."); return; }
+  const old = data.projects.find(p=>p.id===editProj);
+  const id = old ? old.id : newId("p");
+  const body = {title, area:$("pArea").value, status:$("pStatus").value, next:$("pNext").value.trim(), notes:$("pNotes").value.trim(), ts: Date.now(), created: old ? (old.created||old.ts) : Date.now()};
+  try{ await put("projects", id, body); closeProjForm(); toast("Projekt gespeichert"); }catch(e){}
+});
+let confirmDel = null;
+$("pDelete").addEventListener("click", async ()=>{
+  const btn = $("pDelete");
+  if(confirmDel !== editProj){ confirmDel = editProj; btn.textContent = "Wirklich löschen?"; setTimeout(()=>{ confirmDel=null; btn.textContent="Löschen"; }, 3000); return; }
+  try{ await del("projects", editProj); confirmDel=null; btn.textContent="Löschen"; closeProjForm(); toast("Projekt gelöscht"); }catch(e){}
+});
+
+/* ---------- Aufnahmen ---------- */
+$("pickFile").addEventListener("click", ()=>$("recFile").click());
+$("recFile").addEventListener("change", e=>{
+  const f = e.target.files && e.target.files[0]; if(!f) return;
+  pendingFile = f;
+  $("rTitle").value = f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+  $("recFileInfo").textContent = `${f.name} · ${mb(f.size)}`;
+  $("recForm").hidden = false; $("rTitle").focus();
+});
+$("rCancel").addEventListener("click", ()=>{ pendingFile=null; $("recFile").value=""; $("recForm").hidden=true; });
+function probeDuration(blob){
+  return new Promise(res=>{ const a = new Audio(), u = URL.createObjectURL(blob); const done = d=>{ URL.revokeObjectURL(u); res(isFinite(d)?d:0); };
+    a.preload="metadata"; a.onloadedmetadata=()=>done(a.duration); a.onerror=()=>done(0); setTimeout(()=>done(0), 8000); a.src = u; });
+}
+$("recForm").addEventListener("submit", async e=>{
+  e.preventDefault(); if(!pendingFile) return;
+  const btn = $("rSave"); btn.disabled = true; btn.textContent = "Speichert …";
+  try{
+    const id = newId("r");
+    await blobPut(id, pendingFile);
+    const duration = await probeDuration(pendingFile);
+    await put("recordings", id, {title:$("rTitle").value.trim()||pendingFile.name, area:$("rArea").value, projectId:$("rProj").value, fileName:pendingFile.name, size:pendingFile.size, duration, notes:[], ts:Date.now()});
+    pendingFile=null; $("recFile").value=""; $("recForm").hidden=true; toast("Aufnahme gespeichert");
+  }catch(err){ toast("Die Aufnahme konnte nicht gespeichert werden. Ist auf dem Handy genug Platz frei?"); }
+  btn.disabled = false; btn.textContent = "Aufnahme speichern";
+});
+
+let audioUrl = null, audioFor = null;
+async function showRec(id){
+  openRec = id; $("recList").hidden = true; $("recDetail").hidden = false; window.scrollTo(0,0);
+  const audio = $("dAudio");
+  if(audioFor !== id){
+    audioFor = id; if(audioUrl){ URL.revokeObjectURL(audioUrl); audioUrl=null; }
+    audio.removeAttribute("src"); audio.load();
+    let blob = null; try{ blob = await blobGet(id); }catch(e){}
+    if(openRec !== id) return;
+    $("dMissing").hidden = !!blob; audio.hidden = !blob;
+    if(blob){ audioUrl = URL.createObjectURL(blob); audio.src = audioUrl; }
+  }
+  renderDetail();
+}
+function closeRec(){ openRec = null; $("dAudio").pause(); $("recDetail").hidden = true; $("recList").hidden = false; }
+function renderDetail(){
+  const r = data.recordings.find(x=>x.id===openRec);
+  if(!r){ closeRec(); return; }
+  const a = AREAS[r.area] || AREAS.audio, proj = data.projects.find(p=>p.id===r.projectId);
+  $("dTitle").textContent = r.title;
+  $("dMeta").innerHTML = `<span>${mmss(r.duration)}</span><span>${a.name}</span>${proj?`<span>${esc(proj.title)}</span>`:''}${r.size?`<span>${mb(r.size)}</span>`:''}`;
+  const notes = (r.notes||[]).slice().sort((x,y)=>x.t-y.t);
+  $("dNotes").innerHTML = notes.map(n=>`<div class="note-row"><button class="ts" data-seek="${n.t}">${mmss(n.t)}</button><p>${esc(n.text)}</p><button class="ghost" data-del-note="${esc(n.id)}" aria-label="Notiz löschen">✕</button></div>`).join("")
+    || '<p class="empty">Noch keine Notizen. Spiel die Aufnahme ab und halte an der richtigen Stelle fest, was dir auffällt.</p>';
+}
+$("dAudio").addEventListener("timeupdate", ()=>{ const t = mmss($("dAudio").currentTime); $("dNow").textContent = t; $("noteBtn").textContent = `Notiz bei ${t} setzen`; });
+$("noteForm").addEventListener("submit", async e=>{
+  e.preventDefault();
+  const r = data.recordings.find(x=>x.id===openRec); if(!r) return;
+  const text = $("noteText").value.trim(); if(!text){ $("noteText").focus(); return; }
+  const t = Math.floor($("dAudio").currentTime||0);
+  const notes = (r.notes||[]).map(n=>Object.assign({}, n)); notes.push({id:newId("n"), t, text});
+  try{ await put("recordings", r.id, Object.assign({}, r, {notes})); $("noteText").value=""; toast(`Notiz bei ${mmss(t)} gespeichert`); }catch(e){}
+});
+$("recBack").addEventListener("click", closeRec);
+let confirmRec = null;
+$("recDelete").addEventListener("click", async ()=>{
+  const btn = $("recDelete");
+  if(confirmRec !== openRec){ confirmRec = openRec; btn.textContent = "Wirklich löschen?"; setTimeout(()=>{ confirmRec=null; btn.textContent="Aufnahme löschen"; }, 3000); return; }
+  const id = openRec;
+  try{ await del("recordings", id); try{ await blobDel(id); }catch(e){} confirmRec=null; btn.textContent="Aufnahme löschen"; closeRec(); toast("Aufnahme gelöscht"); }catch(e){}
+});
+
+/* ---------- Klicks ---------- */
+document.addEventListener("click", async e=>{
+  const t = e.target.closest("button,[data-area]"); if(!t) return;
+  if(t.dataset.delIdea){ try{ await del("ideas", t.dataset.delIdea); }catch(err){} return; }
+  if(t.dataset.filter){ ideaFilter = t.dataset.filter; render(); return; }
+  if(t.dataset.pfilter){ projFilter = t.dataset.pfilter; render(); return; }
+  if(t.dataset.area){ ideaFilter = t.dataset.area; location.hash = "ideen"; render(); return; }
+  if(t.dataset.editProj){ const p = data.projects.find(x=>x.id===t.dataset.editProj); if(location.hash!=="#projekte") location.hash="projekte"; openProjForm(p); return; }
+  if(t.dataset.openRec){ showRec(t.dataset.openRec); return; }
+  if(t.dataset.seek){ const a = $("dAudio"); if(a.src){ a.currentTime = Number(t.dataset.seek); a.play().catch(()=>{}); } return; }
+  if(t.dataset.delNote){
+    const r = data.recordings.find(x=>x.id===openRec); if(!r) return;
+    const notes = (r.notes||[]).filter(n=>n.id!==t.dataset.delNote);
+    try{ await put("recordings", r.id, Object.assign({}, r, {notes})); }catch(err){}
+  }
+});
+
+/* ---------- Navigation ---------- */
+const VIEWS = ["start","ideen","projekte","aufnahmen","chat"];
+function route(){
+  const v = (location.hash||"#start").slice(1), view = VIEWS.includes(v) ? v : "start";
+  document.querySelectorAll("main[data-view]").forEach(m=>m.hidden = m.dataset.view!==view);
+  document.querySelectorAll("nav.tabs a").forEach(a=>a.setAttribute("aria-current", a.getAttribute("href")==="#"+view ? "page":"false"));
+  if(view !== "aufnahmen" && openRec) closeRec();
+}
+window.addEventListener("hashchange", ()=>{ route(); window.scrollTo(0,0); });
+
+/* ---------- Chat-Vorschau ---------- */
+const log = $("chatLog");
+function say(text, me){ const d=document.createElement("div"); d.className="msg"+(me?" me":""); d.textContent=text; log.appendChild(d); }
+say("Hallo! In dieser Vorschau antworte ich noch nicht mit echter KI. Ich zeige dir aber schon, was ich in deinem Gedächtnis finde – frag zum Beispiel nach Songwriting oder einem Projekt.");
+$("chatForm").addEventListener("submit", e=>{
+  e.preventDefault();
+  const inp = $("chatInput"), q = inp.value.trim(); if(!q) return;
+  say(q, true); inp.value="";
+  const low = q.toLowerCase();
+  const hit = Object.entries(AREAS).find(([k,a])=>low.includes(a.name.toLowerCase().slice(0,5)));
+  const inArea = x => !hit || x.area===hit[0];
+  const ideas = data.ideas.filter(inArea), projs = data.projects.filter(inArea), recs = data.recordings.filter(inArea);
+  const notes = recs.reduce((n,r)=>n+(r.notes||[]).length, 0);
+  const latest = projs.slice().sort(byNew)[0];
+  setTimeout(()=>say(
+    `In deinem Gedächtnis${hit?` (${hit[1].name})`:''} habe ich ${ideas.length} Ideen, ${projs.length} Projekte und ${recs.length} Aufnahmen mit ${notes} Notizen gefunden.`+
+    (latest ? ` Zuletzt bearbeitet: „${latest.title}“${latest.next?`, nächster Schritt: ${latest.next}`:''}.` : "")+
+    " Ab Etappe 5 schicke ich genau diese Einträge zusammen mit deiner Frage an Claude."
+  ), 400);
+});
+
+/* ---------- Start ---------- */
+areaOptions($("ideaArea")); areaOptions($("pArea")); areaOptions($("rArea"));
+$("rArea").value = "audio";
+greet(); route(); render();
+
+(async ()=>{
+  try{ db = window.claude && window.claude.use ? await window.claude.use("db") : null; }catch(e){ db = null; }
+  if(!db){ mode = "local"; localLoad(); render(); return; }
+  const timer = setTimeout(()=>{ if(mode==="loading"){ toast("Die Daten laden gerade langsam. Bitte kurz warten."); } }, 10000);
+  const seen = new Set();
+  COLLS.forEach(c=>db.collection(c).onSnapshot(snap=>{
+    data[c] = snap.docs.map(d=>Object.assign({}, d.data(), {id:d.id}));
+    seen.add(c);
+    if(seen.size >= COLLS.length && mode==="loading"){ mode = "db"; clearTimeout(timer); migrate(); }
+    if(mode!=="loading") render();
+  }, ()=>{ clearTimeout(timer); mode = "local"; db = null; localLoad(); render(); toast("Die Datenbank ist gerade nicht erreichbar. Ich speichere vorerst nur in diesem Browser."); }));
+})();
+
+/* Ideen aus Etappe 1 (nur im Browser gespeichert) einmalig übernehmen */
+async function migrate(){
+  try{
+    if(localStorage.getItem("cc-migrated-v1")) return;
+    const old = JSON.parse(localStorage.getItem("cc-ideas-v1")||"[]").filter(i=>!i.ex);
+    for(const i of old){ if(!data.ideas.some(x=>x.id===i.id)) await put("ideas", i.id, {area:i.area, text:i.text, ts:i.ts}); }
+    localStorage.setItem("cc-migrated-v1","1");
+    if(old.length) toast(`${old.length} Ideen aus der ersten Version übernommen`);
+  }catch(e){}
+}
+</script>
+
+</body></html>
