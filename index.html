@@ -597,16 +597,30 @@ greet(); route(); render();
 
 (async ()=>{
   try{ db = window.claude && window.claude.use ? await window.claude.use("db") : null; }catch(e){ db = null; }
-  if(!db){ mode = "local"; localLoad(); render(); return; }
+  if(!db){ mode = "local"; localLoad(); render(); seedPodcast(); return; }
   const timer = setTimeout(()=>{ if(mode==="loading"){ toast("Die Daten laden gerade langsam. Bitte kurz warten."); } }, 10000);
   const seen = new Set();
   COLLS.forEach(c=>db.collection(c).onSnapshot(snap=>{
     data[c] = snap.docs.map(d=>Object.assign({}, d.data(), {id:d.id}));
     seen.add(c);
-    if(seen.size >= COLLS.length && mode==="loading"){ mode = "db"; clearTimeout(timer); migrate(); }
+    if(seen.size >= COLLS.length && mode==="loading"){ mode = "db"; clearTimeout(timer); migrate(); seedPodcast(); }
     if(mode!=="loading") render();
   }, ()=>{ clearTimeout(timer); mode = "local"; db = null; localLoad(); render(); toast("Die Datenbank ist gerade nicht erreichbar. Ich speichere vorerst nur in diesem Browser."); }));
 })();
+
+/* Einmalig: Podcast-Projekt mit aktuellem Stand anlegen (danach frei änderbar oder löschbar) */
+async function seedPodcast(){
+  try{
+    if(localStorage.getItem("cc-seed-rwm1")) return;
+    localStorage.setItem("cc-seed-rwm1","1");
+    if(data.projects.some(p=>p.id==="p-rwm-folge1")) return;
+    await put("projects","p-rwm-folge1",{
+      title:"Rich without Money – Folge 1: Was heißt eigentlich reich?", area:"podcast", status:"In Arbeit",
+      next:"Nach der Pause im Januar: Folge 1 aufnehmen",
+      notes:"Stand Dezember: Skript für Folge 1 ist fertig.\nPause bis Anfang Januar, dann Start.\nBis dahin vorbereiten: Technik und Raum testen, Intro/Outro festlegen, Folge 2 skizzieren.",
+      ts:Date.now(), created:Date.now()});
+  }catch(e){}
+}
 
 /* Ideen aus Etappe 1 (nur im Browser gespeichert) einmalig übernehmen */
 async function migrate(){
