@@ -133,6 +133,11 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
     <h1 id="greet">Studio</h1>
     <p class="now" id="clock" style="font-size:22px;color:var(--accent);margin:0 0 10px"></p>
     <p class="lead">Halte fest, was dir gerade einfällt. Alles landet im gemeinsamen Gedächtnis.</p>
+    <div class="card console" id="backupDue" hidden style="margin-top:18px">
+      <span class="l" style="color:var(--accent);display:flex;align-items:center;gap:8px"><i class="led"></i>Zeit für eine Sicherung</span>
+      <p class="muted" id="backupDueText" style="margin:0;font-size:14px"></p>
+      <div class="row"><button type="button" class="backupNow">Jetzt sichern</button><button type="button" class="ghost" id="backupLater">Morgen erinnern</button></div>
+    </div>
     <form class="card" id="captureForm" style="margin-top:22px">
       <div id="daily" style="display:grid;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--line)">
         <div class="row" style="gap:2px;flex-wrap:nowrap"><span class="l" style="color:var(--accent)">Idee des Tages</span><span class="spacer"></span>
@@ -155,6 +160,13 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
     <div class="list" id="startProjects"></div>
     <h2>Zuletzt festgehalten</h2>
     <div class="list" id="recent"></div>
+    <h2>Sicherung</h2>
+    <div class="card">
+      <p class="muted" style="margin:0;font-size:14px">Speichert alle Ideen, Projekte und Aufnahmen in <b>einer Datei</b>. Damit bist du vor Datenverlust geschützt und kannst alles auf ein anderes Handy übertragen. Die App erinnert dich jede Woche daran.</p>
+      <span class="mono muted" id="backupInfo"></span>
+      <div class="row"><button type="button" class="backupNow">Sicherung erstellen</button><button type="button" class="sec" id="restoreBtn">Sicherung einspielen</button></div>
+      <input type="file" id="restoreFile" accept=".studio,application/octet-stream,*/*" hidden>
+    </div>
   </main>
 
   <!-- IDEEN -->
@@ -437,6 +449,7 @@ const byNew = (a,b)=>(b.ts||0)-(a.ts||0);
 function render(){
   const loading = mode === "loading";
   try{ renderKi(); }catch(e){}
+  try{ backupState(); }catch(e){}
   $("storeNote").textContent = mode === "db"
     ? "Ideen, Projekte und Notizen sind gespeichert. Audiodateien bleiben vorerst auf dem Gerät, auf dem du sie hochlädst."
     : "Alles wird auf diesem Handy gespeichert.";
@@ -1285,6 +1298,62 @@ $("ideaAsk").addEventListener("click", ()=>{
 (async ()=>{ try{ sample = window.claude && window.claude.use ? await window.claude.use("sample") : null; }catch(e){ sample = null; }
   if(!sample) $("chatLead").textContent = "Wähl ein Projekt und einen Schnellstart – oder schreib selbst. Beim Senden öffnet sich Claude mit deinem Studio-Wissen; die Antwort speicherst du hier im Projekt.";
 })();
+
+/* ---------- Sicherung: alles in einer Datei (Format: CCSTUDIO1 + Länge + JSON-Kopf + Audiodateien) ---------- */
+const BK_LAST = "cc-lastbackup", BK_SNOOZE = "cc-backup-snooze", BK_DAYS = 7;
+const allBlobKeys = () => blobOp("readonly", st=>st.getAllKeys());
+function lsKeep(){ const o = {}; for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(k.startsWith("cc-seed-") || k==="cc-recprefs") o[k] = localStorage.getItem(k); } return o; }
+async function makeBackup(){
+  const keys = (await allBlobKeys()) || [], files = [], parts = [];
+  for(const k of keys){ const b = await blobGet(k); if(b){ files.push({key:String(k), type:b.type||"", size:b.size, name:b.name||""}); parts.push(b); } }
+  const head = new TextEncoder().encode(JSON.stringify({v:1, created:Date.now(), app:"Creative Companion Studio", data:{ideas:data.ideas, projects:data.projects, recordings:data.recordings}, ls:lsKeep(), files}));
+  const len = new DataView(new ArrayBuffer(4)); len.setUint32(0, head.length);
+  return new Blob([new TextEncoder().encode("CCSTUDIO1"), len, head, ...parts], {type:"application/octet-stream"});
+}
+function backupName(){ const d = new Date(), z = n=>String(n).padStart(2,"0"); return `Studio-Sicherung_${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.studio`; }
+async function doBackup(btn){
+  const old = btn.textContent; btn.disabled = true; btn.textContent = "Sichert …";
+  try{
+    const blob = await makeBackup(), file = new File([blob], backupName(), {type:"application/octet-stream"});
+    let shared = false;
+    try{ if(navigator.canShare && navigator.canShare({files:[file]}) && file.size < 150*1048576){ await navigator.share({files:[file], title:"Studio-Sicherung"}); shared = true; } }catch(e){ if(e && e.name==="AbortError"){ btn.disabled = false; btn.textContent = old; return; } }
+    if(!shared) download(file, file.name);
+    localStorage.setItem(BK_LAST, String(Date.now())); localStorage.removeItem(BK_SNOOZE);
+    toast(shared ? `Sicherung erstellt (${mb(file.size)})` : `Sicherung gespeichert im Ordner „Downloads“ (${mb(file.size)})`);
+  }catch(e){ toast("Die Sicherung hat nicht geklappt. Ist genug Speicher frei?"); }
+  btn.disabled = false; btn.textContent = old; backupState();
+}
+document.querySelectorAll(".backupNow").forEach(b=>b.addEventListener("click", ()=>doBackup(b)));
+async function restoreBackup(file){
+  const magic = new TextDecoder().decode(await file.slice(0,9).arrayBuffer());
+  if(magic !== "CCSTUDIO1") throw new Error("format");
+  const hl = new DataView(await file.slice(9,13).arrayBuffer()).getUint32(0);
+  const head = JSON.parse(new TextDecoder().decode(await file.slice(13, 13+hl).arrayBuffer()));
+  let off = 13 + hl;
+  for(const f of head.files){ const part = file.slice(off, off+f.size); off += f.size; await blobPut(f.key, f.name ? new File([part], f.name, {type:f.type}) : new Blob([part], {type:f.type})); }
+  let n = 0;
+  for(const c of COLLS) for(const it of (head.data[c]||[])){ const body = Object.assign({}, it); delete body.id; await put(c, it.id, body); n++; }
+  Object.entries(head.ls||{}).forEach(([k,v])=>{ try{ localStorage.setItem(k, v); }catch(e){} });
+  if(!localStorage.getItem(BK_LAST)) localStorage.setItem(BK_LAST, String(head.created||Date.now()));
+  return {n, files:head.files.length, created:head.created};
+}
+$("restoreBtn").addEventListener("click", ()=>$("restoreFile").click());
+$("restoreFile").addEventListener("change", async e=>{
+  const f = e.target.files && e.target.files[0]; e.target.value = ""; if(!f) return;
+  const btn = $("restoreBtn"); btn.disabled = true; btn.textContent = "Spielt ein …";
+  try{ const r = await restoreBackup(f); render(); backupState(); toast(`Eingespielt: ${r.n} Einträge, ${r.files} Audiodateien vom ${new Date(r.created).toLocaleDateString("de-DE")}`); }
+  catch(err){ toast(err && err.message==="format" ? "Das ist keine Studio-Sicherung. Wähl eine Datei, die auf .studio endet." : "Das Einspielen hat nicht geklappt."); }
+  btn.disabled = false; btn.textContent = "Sicherung einspielen";
+});
+function backupState(){
+  const last = Number(localStorage.getItem(BK_LAST)||0), snooze = Number(localStorage.getItem(BK_SNOOZE)||0), now = Date.now();
+  const days = last ? Math.floor((now-last)/864e5) : null, has = data.ideas.length + data.projects.length + data.recordings.length > 0;
+  $("backupInfo").textContent = last ? `Letzte Sicherung: ${new Date(last).toLocaleDateString("de-DE")} (${days===0?"heute":days===1?"gestern":`vor ${days} Tagen`})` : "Noch keine Sicherung erstellt.";
+  const due = has && (!last || now-last > BK_DAYS*864e5) && now > snooze;
+  $("backupDue").hidden = !due;
+  if(due) $("backupDueText").textContent = last ? `Deine letzte Sicherung ist ${days} Tage her. Ein Tipp – und alle Ideen, Projekte und Aufnahmen sind in einer Datei sicher.` : "Du hast noch keine Sicherung. Ein Tipp – und alle Ideen, Projekte und Aufnahmen sind in einer Datei sicher.";
+}
+$("backupLater").addEventListener("click", ()=>{ localStorage.setItem(BK_SNOOZE, String(Date.now()+864e5)); backupState(); });
 
 /* ---------- Installierte App: immer die neueste Version laden ---------- */
 try{ if(window.top===window && "serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{}); }catch(e){}
