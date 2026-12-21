@@ -83,9 +83,22 @@ button:disabled{opacity:.5}
 .ts{font:500 13px var(--mono);font-variant-numeric:tabular-nums;color:var(--accent);background:var(--accent-soft);padding:6px 10px;min-height:36px;border-radius:8px}
 .note-row p{margin:0;overflow-wrap:anywhere}
 .wave{width:100%;height:110px;display:block;border-radius:10px;background:var(--bg);touch-action:none;cursor:pointer}
-.lvl{width:100%;height:10px;border-radius:5px;background:var(--bg);overflow:hidden}
-.lvl i{display:block;height:100%;width:0;background:var(--audio);transition:width .06s linear}
-.lvl.hot i{background:var(--danger)}
+.console{background:linear-gradient(180deg,#0d4a42 0%,#05302b 100%);border:1px solid #1f6358;border-radius:16px;box-shadow:inset 0 1px 0 #ffffff14,0 10px 28px #00000055}
+.rec-dot{width:11px;height:11px;border-radius:50%;background:#ff4d4d;box-shadow:0 0 10px #ff4d4d;display:inline-block}
+@media (prefers-reduced-motion:no-preference){.rec-dot{animation:blink 1.1s ease-in-out infinite}@keyframes blink{50%{opacity:.25}}}
+.lcd{font:600 46px/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--accent);text-shadow:0 0 14px #f8ba3050;background:#021d1a;border:1px solid #0f3f39;border-radius:12px;padding:12px 20px;box-shadow:inset 0 2px 8px #0008}
+.scope,.vu canvas{width:100%;display:block;border-radius:10px;background:#021d1a;box-shadow:inset 0 2px 8px #0008}
+.scope{height:74px}
+.vu{display:grid;gap:4px;width:100%}
+.vu canvas{height:24px}
+.vu-scale{display:flex;justify-content:space-between;font:500 10px var(--mono);color:var(--muted);padding:0 2px}
+.led{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);display:inline-block}
+.arrow{min-width:44px;padding:6px 0;font-size:22px;line-height:1}
+.chatbar textarea{flex:1;min-width:0;min-height:48px;max-height:160px}
+.chatbar{align-items:flex-end}
+.chips.wrap{flex-wrap:wrap;overflow:visible;margin:0}
+.card{grid-template-columns:minmax(0,1fr)}
+#kiProj{flex:1 1 auto;min-width:0;width:100%}
 .beat{display:flex;gap:8px;justify-content:center}
 .beat i{width:12px;height:12px;border-radius:50%;background:var(--line)}
 .beat i.on{background:var(--accent)}
@@ -122,9 +135,10 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
     <p class="lead">Halte fest, was dir gerade einfällt. Alles landet im gemeinsamen Gedächtnis.</p>
     <form class="card" id="captureForm" style="margin-top:22px">
       <div id="daily" style="display:grid;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--line)">
-        <span class="l" style="color:var(--accent)">Idee des Tages</span>
+        <div class="row" style="gap:2px;flex-wrap:nowrap"><span class="l" style="color:var(--accent)">Idee des Tages</span><span class="spacer"></span>
+          <button type="button" class="ghost arrow" id="dailyPrev" aria-label="Vorherige Idee">‹</button><span class="mono muted" id="dailyPos" style="min-width:52px;text-align:center"></span><button type="button" class="ghost arrow" id="dailyNext" aria-label="Nächste Idee">›</button></div>
         <p id="dailyText" style="margin:0;font:500 17px/1.4 var(--display)"></p>
-        <div class="row" style="gap:6px"><button type="button" class="ghost" id="dailyTake" style="padding-left:0">Übernehmen</button><button type="button" class="ghost" id="dailyAsk">Mit KI</button><button type="button" class="ghost" id="dailyNext">Andere</button></div>
+        <div class="row" style="gap:8px"><button type="button" class="sec" id="dailyTake">Als Idee übernehmen</button><button type="button" class="sec" id="dailyAsk">Im KI-Studio ausarbeiten</button></div>
       </div>
       <label class="l" for="ideaText">Neue Idee</label>
       <textarea class="bare" id="ideaText" placeholder="z. B. Hook-Zeile für den Refrain, Thema für die nächste Folge …"></textarea>
@@ -198,13 +212,14 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
         <label class="check"><input type="checkbox" id="countIn" checked> 4 Schläge einzählen vor der Aufnahme</label>
         <label class="check"><input type="checkbox" id="clickOn"> Klick während der Aufnahme (Kopfhörer benutzen)</label>
       </details>
-      <div class="card" id="recorder" hidden style="margin-top:14px;justify-items:center;text-align:center">
-        <span class="l" style="color:var(--danger)" id="recState">● Aufnahme läuft</span>
+      <div class="card console" id="recorder" hidden style="margin-top:14px;justify-items:center;text-align:center;padding:18px 14px">
+        <span class="l" style="color:#ff7a7a;display:flex;align-items:center;gap:8px" id="recState"><i class="rec-dot"></i>Aufnahme läuft</span>
         <div class="beat" id="beatDots" hidden><i></i><i></i><i></i><i></i></div>
-        <span class="now" id="recClock" style="font-size:44px">00:00</span>
-        <div class="lvl" id="lvl" aria-label="Pegel"><i></i></div>
+        <span class="lcd" id="recClock">00:00</span>
+        <canvas class="scope" id="scope" aria-hidden="true"></canvas>
+        <div class="vu" aria-label="Pegel"><canvas id="vu"></canvas><div class="vu-scale"><span>-48</span><span>-24</span><span>-12</span><span>-6</span><span>-3</span><span>0 dB</span></div></div>
         <span class="mono muted" id="lvlHint">Pegel</span>
-        <button type="button" id="recStop" style="width:100%">Stopp</button>
+        <button type="button" id="recStop" style="width:100%">■ Stopp</button>
       </div>
       <form class="card" id="recForm" hidden style="margin-top:14px">
         <span class="l">Vorher anhören</span>
@@ -225,7 +240,7 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
       <button class="ghost" id="recBack" style="margin-top:12px;padding-left:0">← Alle Aufnahmen</button>
       <h1 id="dTitle" style="margin-top:8px"></h1>
       <div class="meta mono" id="dMeta"></div>
-      <div class="card player" style="margin-top:18px">
+      <div class="card player console" style="margin-top:18px">
         <canvas class="wave" id="wave" aria-label="Wellenform – antippen zum Springen"></canvas>
         <audio id="dAudio" controls preload="metadata"></audio>
         <p class="empty" id="dMissing" hidden style="padding:4px 0">Die Audiodatei liegt nur auf dem Gerät, auf dem du sie hochgeladen hast. Deine Notizen siehst du trotzdem.</p>
@@ -250,6 +265,26 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
           <input type="range" id="mixOff" min="0" max="400" step="10" value="0">
           <p class="muted" style="margin:0;font-size:14px">Wenn deine Stimme hinterherhinkt, schieb den Regler nach rechts, bis es zusammen passt.</p>
         </div>
+        <span class="l" style="margin-top:6px">Effekte</span>
+        <select id="fxSel" aria-label="Effekt wählen">
+          <optgroup label="Stimme">
+            <option value="tune1">Auto-Tune – leicht (natürlich)</option>
+            <option value="tune2">Auto-Tune – stark (Effekt-Sound)</option>
+            <option value="clear">Stimme klarer (EQ)</option>
+            <option value="comp">Kompressor (gleichmäßiger)</option>
+          </optgroup>
+          <optgroup label="Raum">
+            <option value="room">Hall – kleiner Raum</option>
+            <option value="bar">Hall – Jazzbar</option>
+          </optgroup>
+          <optgroup label="Lautstärke">
+            <option value="norm">Lautstärke angleichen</option>
+            <option value="fade">Ein- und Ausblenden</option>
+          </optgroup>
+        </select>
+        <div class="row"><button type="button" class="sec" id="fxPlay">▶ Probehören</button><button type="button" id="fxApply">Übernehmen</button></div>
+        <span class="mono muted" id="fxInfo">Probehören startet an der aktuellen Position. Das Original bleibt gespeichert.</span>
+        <button type="button" class="ghost" id="fxUndo" hidden style="justify-self:start;padding-left:0">↺ Original wiederherstellen</button>
         <span class="l" style="margin-top:6px">Exportieren</span>
         <div class="row"><button type="button" class="sec" id="exportMp3">Als MP3 speichern</button><button type="button" class="sec" id="exportWav">Als WAV speichern</button></div>
         <span class="mono muted" id="exportInfo"></span>
@@ -262,12 +297,23 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
 
   <!-- CHAT -->
   <main data-view="chat" hidden>
-    <h1>KI-Chat</h1>
-    <p class="lead" id="chatLead">Schreib einen Prompt. Die KI kennt deine Ideen, Projekte und Aufnahme-Notizen.</p>
+    <h1 style="display:flex;align-items:center;gap:10px"><i class="led"></i>KI-Studio</h1>
+    <p class="lead" id="chatLead">Wähl ein Projekt und einen Schnellstart – oder schreib selbst.</p>
+    <div class="card console" style="margin-top:16px">
+      <div class="row"><label class="l" for="kiProj">Projekt</label><select id="kiProj"></select></div>
+      <span class="l">Schnellstart</span>
+      <div class="chips wrap" id="kiChips"></div>
+    </div>
     <div class="chat" id="chatLog"></div>
+    <div class="card console" id="kiReply" hidden style="margin-top:14px">
+      <span class="l" style="color:var(--accent)">Antwort speichern</span>
+      <p class="muted" id="kiReplyHint" style="margin:0;font-size:14px">Wenn Claude geantwortet hat: Antwort dort kopieren, zurück ins Studio wechseln und hier einfügen.</p>
+      <textarea id="kiReplyText" rows="6" placeholder="Antwort hier einfügen …"></textarea>
+      <div class="row"><button type="button" class="sec" id="kiPaste">Aus Zwischenablage einfügen</button><button type="button" id="kiSave">Im Projekt speichern</button></div>
+    </div>
     <form class="chatbar" id="chatForm">
       <label for="chatInput" hidden>Nachricht</label>
-      <input type="text" id="chatInput" placeholder="z. B. Schreib mir eine Bluesstrophe zu …" autocomplete="off">
+      <textarea id="chatInput" rows="2" placeholder="z. B. Schreib mir eine Bluesstrophe zu …"></textarea>
       <button type="submit" id="chatSend">Senden</button>
     </form>
   </main>
@@ -373,6 +419,7 @@ const byNew = (a,b)=>(b.ts||0)-(a.ts||0);
 
 function render(){
   const loading = mode === "loading";
+  try{ renderKi(); }catch(e){}
   $("storeNote").textContent = mode === "db"
     ? "Ideen, Projekte und Notizen sind gespeichert. Audiodateien bleiben vorerst auf dem Gerät, auf dem du sie hochlädst."
     : "Alles wird auf diesem Handy gespeichert.";
@@ -475,10 +522,13 @@ function renderDaily(){
   const day = Math.floor((d - new Date(d.getFullYear(),0,0))/864e5) + d.getFullYear()*366;
   dailyCurrent = pool[((day*7919 + dailyShift) % pool.length + pool.length) % pool.length];
   $("dailyText").textContent = dailyCurrent[1];
+  $("dailyPos").textContent = dailyShift===0 ? "Heute" : `${dailyShift+1} / ${pool.length}`;
+  $("dailyPrev").disabled = dailyShift===0;
 }
 $("dailyTake").addEventListener("click", ()=>{ if(!dailyCurrent) return; $("ideaText").value = dailyCurrent[1]; $("ideaArea").value = dailyCurrent[0]; $("ideaText").focus(); });
-$("dailyAsk").addEventListener("click", ()=>{ if(dailyCurrent) askAI(`Idee des Tages: ${dailyCurrent[1]}\n\nHilf mir, das heute konkret umzusetzen.`); });
+$("dailyAsk").addEventListener("click", ()=>{ if(dailyCurrent) kiPrefill(`Idee des Tages: ${dailyCurrent[1]}\n\nHilf mir, das heute konkret umzusetzen.`); });
 $("dailyNext").addEventListener("click", ()=>{ dailyShift++; renderDaily(); });
+$("dailyPrev").addEventListener("click", ()=>{ if(dailyShift>0){ dailyShift--; renderDaily(); } });
 
 /* ---------- Projekte ---------- */
 function openProjForm(p){
@@ -559,13 +609,38 @@ $("clickTest").addEventListener("click", ()=>{
 function startLevel(stream){
   try{
     const c = ac(), src = c.createMediaStreamSource(stream), an = c.createAnalyser(); an.fftSize = 1024; src.connect(an);
-    const buf = new Float32Array(an.fftSize), bar = $("lvl"), fill = bar.firstElementChild;
+    const buf = new Float32Array(an.fftSize), hist = [];
+    let hold = -60, holdT = 0, shown = -60, hintT = 0;
     const loop = ()=>{ an.getFloatTimeDomainData(buf); let pk = 0; for(const v of buf) pk = Math.max(pk, Math.abs(v));
-      fill.style.width = Math.min(100, pk*100) + "%"; bar.classList.toggle("hot", pk > 0.95);
-      $("lvlHint").textContent = pk > 0.95 ? "Zu laut – etwas Abstand zum Mikrofon" : pk < 0.05 ? "Sehr leise" : "Pegel gut";
+      const db = pk > 0 ? Math.max(-60, 20*Math.log10(pk)) : -60, now = performance.now();
+      shown = db > shown ? db : shown - 0.9;               // schnell hoch, sanft runter wie ein echtes Pult
+      if(db >= hold || now - holdT > 1200){ hold = db; holdT = now; }
+      hist.push(pk); if(hist.length > 400) hist.shift();
+      drawVu(shown, hold); drawScope(hist);
+      if(now - hintT > 250){ hintT = now; $("lvlHint").textContent = pk > 0.95 ? "Zu laut – etwas Abstand zum Mikrofon" : pk < 0.05 ? "Sehr leise – näher ans Mikrofon" : "Pegel gut"; }
       lvlRaf = requestAnimationFrame(loop); };
     loop();
   }catch(e){}
+}
+function canvasCtx(cv){ const w = cv.clientWidth||300, h = cv.clientHeight||24, dpr = window.devicePixelRatio||1;
+  if(cv.width !== Math.round(w*dpr)){ cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h); return [g,w,h]; }
+function drawVu(db, hold){
+  const [g,w,h] = canvasCtx($("vu")), N = 32, gap = 2, sw = (w - gap*(N-1))/N, pos = d=>Math.max(0, Math.min(1, (d+48)/48));
+  for(let i=0;i<N;i++){
+    const segDb = -48 + 48*(i+0.5)/N, on = pos(db) >= (i+0.5)/N;
+    const col = segDb > -3 ? "#ff5a4f" : segDb > -12 ? "#f8ba30" : "#5fd0a0";
+    g.globalAlpha = on ? 1 : 0.14; g.fillStyle = col; g.fillRect(i*(sw+gap), 3, sw, h-6);
+  }
+  g.globalAlpha = 1; const hi = Math.min(N-1, Math.floor(pos(hold)*N));
+  if(hold > -48){ g.fillStyle = hold > -3 ? "#ff5a4f" : "#f4efe0"; g.fillRect(hi*(sw+gap), 1, sw, h-2); }
+}
+function drawScope(hist){
+  const [g,w,h] = canvasCtx($("scope")), n = Math.floor(w/3);
+  g.fillStyle = "#1a5a51"; g.fillRect(0, h/2, w, 1);
+  const part = hist.slice(-n);
+  part.forEach((v,i)=>{ const a = Math.max(1, Math.min(1,v)*(h-6)); g.fillStyle = v > 0.95 ? "#ff5a4f" : "#7fd6c6"; g.globalAlpha = 0.35 + 0.65*(i/part.length); g.fillRect(w - (part.length-i)*3, (h-a)/2, 2, a); });
+  g.globalAlpha = 1;
 }
 async function startRecording(){
   try{
@@ -576,12 +651,12 @@ async function startRecording(){
   const useClick = $("clickOn").checked, countIn = $("countIn").checked;
   $("beatDots").hidden = !(useClick || countIn);
   if(countIn){
-    $("recState").textContent = "Einzählen …";
+    $("recState").innerHTML = '<i class="led"></i>Einzählen …';
     startMetro(()=>{ if(!useClick){ stopMetro(); } beginRecording(); });
   } else { if(useClick) startMetro(); beginRecording(); }
 }
 function beginRecording(){
-  $("recState").textContent = "● Aufnahme läuft";
+  $("recState").innerHTML = '<i class="rec-dot"></i>Aufnahme läuft';
   startBacking();
   const type = ["audio/webm;codecs=opus","audio/mp4","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t)) || "";
   mediaRec = new MediaRecorder(recStream, type ? {mimeType:type} : undefined);
@@ -697,15 +772,145 @@ $("cutApply").addEventListener("click", async ()=>{
   if(btn.dataset.sure !== "1"){ btn.dataset.sure = "1"; btn.textContent = "Wirklich zuschneiden?"; setTimeout(()=>{ btn.dataset.sure=""; btn.textContent="Zuschneiden"; }, 3000); return; }
   btn.dataset.sure = ""; btn.textContent = "Schneidet …"; btn.disabled = true;
   try{
-    const a = cut.a??0, b = cut.b??waveBuf.duration, wav = toWav(waveBuf, a, b);
+    const a = cut.a??0, b = cut.b??waveBuf.duration, wav = toWav(waveBuf, a, b), orig = await keepOriginal(r);
     await blobPut(r.id, wav);
     const notes = (r.notes||[]).filter(n=>n.t>=a && n.t<=b).map(n=>Object.assign({}, n, {t:Math.floor(n.t-a)}));
     const backing = r.backing ? Object.assign({}, r.backing, {skip:(r.backing.skip||0)+a}) : r.backing;
-    await put("recordings", r.id, Object.assign({}, r, {duration:b-a, size:wav.size, fileName:(r.fileName||"aufnahme").replace(/\.[^.]+$/,"")+".wav", notes, backing}));
+    await put("recordings", r.id, Object.assign({}, r, {orig, duration:b-a, size:wav.size, fileName:(r.fileName||"aufnahme").replace(/\.[^.]+$/,"")+".wav", notes, backing}));
     cut = {a:null,b:null}; audioFor = null; await showRec(r.id); toast("Zugeschnitten");
   }catch(e){ toast("Das Schneiden hat nicht geklappt."); }
   btn.textContent = "Zuschneiden"; cutText();
 });
+/* ---------- Effekte (Stufe 2) ---------- */
+const FX_NAMES = {tune1:"Auto-Tune leicht", tune2:"Auto-Tune stark", clear:"Stimme klarer", comp:"Kompressor", room:"Hall Raum", bar:"Hall Jazzbar", norm:"Angeglichen", fade:"Ein-/Ausblenden"};
+const tick = ()=>new Promise(r=>setTimeout(r,0));
+function peakOf(buf){ let m = 0; for(let c=0;c<buf.numberOfChannels;c++){ const d = buf.getChannelData(c); for(let i=0;i<d.length;i++){ const v = d[i]<0?-d[i]:d[i]; if(v>m) m=v; } } return m; }
+function scaleBuf(buf, k){ for(let c=0;c<buf.numberOfChannels;c++){ const d = buf.getChannelData(c); for(let i=0;i<d.length;i++) d[i]*=k; } return buf; }
+function toPeak(buf, target){ const p = peakOf(buf); return p > 0 ? scaleBuf(buf, target/p) : buf; }
+function impulse(oc, sec, decay){
+  const n = Math.floor(sec*oc.sampleRate), ir = oc.createBuffer(2, n, oc.sampleRate);
+  for(let c=0;c<2;c++){ const d = ir.getChannelData(c); for(let i=0;i<n;i++) d[i] = (Math.random()*2-1) * Math.pow(1-i/n, decay); }
+  return ir;
+}
+async function fxRender(kind, buf){
+  const sr = buf.sampleRate;
+  if(kind==="norm"){ const o = new AudioBuffer({length:buf.length, numberOfChannels:buf.numberOfChannels, sampleRate:sr}); for(let c=0;c<buf.numberOfChannels;c++) o.copyToChannel(buf.getChannelData(c).slice(), c); return toPeak(o, 0.89); }
+  if(kind==="tune1" || kind==="tune2") return await autotune(buf, kind==="tune2");
+  const tail = kind==="room" ? 1.2 : kind==="bar" ? 2.6 : 0;
+  const oc = new OfflineAudioContext(tail ? 2 : buf.numberOfChannels, buf.length + Math.ceil(tail*sr), sr);
+  const src = oc.createBufferSource(); src.buffer = buf;
+  const f = (type, freq, gain, Q)=>{ const b = oc.createBiquadFilter(); b.type = type; b.frequency.value = freq; if(gain!=null) b.gain.value = gain; if(Q!=null) b.Q.value = Q; return b; };
+  if(kind==="clear"){
+    src.connect(f("highpass",90,null,0.7)).connect(f("peaking",300,-3,1)).connect(f("peaking",3200,4,0.9)).connect(f("highshelf",9000,2)).connect(oc.destination);
+  } else if(kind==="comp"){
+    const cp = oc.createDynamicsCompressor(); cp.threshold.value = -26; cp.knee.value = 8; cp.ratio.value = 4; cp.attack.value = 0.004; cp.release.value = 0.2;
+    src.connect(cp).connect(oc.destination);
+  } else if(kind==="room" || kind==="bar"){
+    const bar = kind==="bar", dry = oc.createGain(), wet = oc.createGain(), cv = oc.createConvolver(), pre = oc.createDelay(0.1);
+    dry.gain.value = bar ? 0.8 : 0.88; wet.gain.value = bar ? 0.42 : 0.3; pre.delayTime.value = bar ? 0.03 : 0.008;
+    cv.normalize = true; cv.buffer = impulse(oc, tail, bar ? 2.2 : 3);
+    src.connect(dry).connect(oc.destination);
+    src.connect(pre).connect(f("lowpass", bar ? 3800 : 6000)).connect(cv).connect(wet).connect(oc.destination);
+  } else if(kind==="fade"){
+    const g = oc.createGain(), d = buf.duration, fi = Math.min(1.5, d/4), fo = Math.min(2.5, d/4);
+    g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(1, fi); g.gain.setValueAtTime(1, d-fo); g.gain.linearRampToValueAtTime(0, d);
+    src.connect(g).connect(oc.destination);
+  } else { src.connect(oc.destination); }
+  src.start(0);
+  const out = await oc.startRendering();
+  if(kind==="comp") return toPeak(out, 0.89);
+  return peakOf(out) > 0.98 ? toPeak(out, 0.95) : out;
+}
+/* Auto-Tune: Tonhöhe erkennen (YIN) und auf den nächsten Halbton ziehen (Delay-Line-Pitch-Shifter) */
+async function autotune(buf, hard, onProgress){
+  const sr = buf.sampleRate, n = buf.length, chs = buf.numberOfChannels;
+  const x = new Float32Array(n); for(let c=0;c<chs;c++){ const d = buf.getChannelData(c); for(let i=0;i<n;i++) x[i] += d[i]/chs; }
+  const D = Math.max(1, Math.round(sr/11025)), ds = Math.floor(n/D), y = new Float32Array(ds);
+  for(let i=0;i<ds;i++){ let s = 0; for(let k=0;k<D;k++) s += x[i*D+k]; y[i] = s/D; }
+  const dsr = sr/D, W = 1024, hop = 256, minLag = Math.floor(dsr/1000), maxLag = Math.ceil(dsr/65), M = W - maxLag;
+  const frames = Math.max(1, Math.floor((ds - W)/hop) + 1), ratio = new Float32Array(frames).fill(1), dif = new Float32Array(maxLag+1);
+  for(let f=0; f<frames; f++){
+    const o = f*hop; let e = 0; for(let j=0;j<W;j++) e += y[o+j]*y[o+j];
+    if(Math.sqrt(e/W) < 0.012) continue;
+    let run = 0; dif[0] = 1;
+    for(let tau=1; tau<=maxLag; tau++){ let s = 0; for(let j=0;j<M;j++){ const v = y[o+j] - y[o+j+tau]; s += v*v; } run += s; dif[tau] = run ? s*tau/run : 1; }
+    let tau = -1; for(let t=Math.max(2,minLag); t<maxLag; t++){ if(dif[t] < 0.15){ while(t+1<maxLag && dif[t+1] < dif[t]) t++; tau = t; break; } }
+    if(tau < 0) continue;
+    const a = dif[tau-1], b = dif[tau], c = dif[tau+1], den = a - 2*b + c, tt = den ? tau + 0.5*(a - c)/den : tau;
+    const midi = 69 + 12*Math.log2((dsr/tt)/440), dev = Math.round(midi) - midi;
+    ratio[f] = Math.pow(2, (hard ? dev : dev*0.75)/12);
+    if(f % 96 === 0){ if(onProgress) onProgress(f/frames); await tick(); }
+  }
+  // glätten: leicht = weich gleitend, stark = harte Sprünge (typischer Effekt-Sound)
+  const al = hard ? 1 : 0.22; let st = 1; for(let f=0; f<frames; f++){ st += al*(ratio[f]-st); ratio[f] = st; }
+  const hopS = hop*D, c0 = W*D/2, rateAt = i=>{ const fp = (i - c0)/hopS; if(fp<=0) return ratio[0]; if(fp>=frames-1) return ratio[frames-1]; const k = Math.floor(fp), u = fp-k; return ratio[k]*(1-u) + ratio[k+1]*u; };
+  const out = new AudioBuffer({length:n, numberOfChannels:chs, sampleRate:sr}), Wd = Math.round(sr*0.03), half = Wd/2;
+  const rates = new Float32Array(n); for(let i=0;i<n;i++) rates[i] = rateAt(i);
+  for(let c=0;c<chs;c++){
+    const src = buf.getChannelData(c), dst = out.getChannelData(c);
+    const rd = p=>{ if(p<0 || p>=n-1) return 0; const k = p|0, u = p-k; return src[k]*(1-u) + src[k+1]*u; };
+    let d = 0;
+    for(let i=0;i<n;i++){
+      d += 1 - rates[i]; if(d < 0) d += Wd; else if(d >= Wd) d -= Wd;
+      const d2 = d + half >= Wd ? d + half - Wd : d + half, w1 = 1 - Math.abs(2*d/Wd - 1), w2 = 1 - w1;
+      dst[i] = w1*rd(i + half - d) + w2*rd(i + half - d2);
+      if(i % 200000 === 0) await tick();
+    }
+  }
+  return out;
+}
+let fxCache = null, fxSrc = null;
+async function fxGet(kind){
+  if(fxCache && fxCache.kind===kind && fxCache.rec===openRec && fxCache.len===waveBuf.length) return fxCache.buf;
+  $("fxInfo").textContent = kind.startsWith("tune") ? "Auto-Tune rechnet … (kann bei langen Aufnahmen etwas dauern)" : "Effekt wird berechnet …";
+  const buf = await fxRender(kind, waveBuf);
+  fxCache = {kind, rec:openRec, len:waveBuf.length, buf}; return buf;
+}
+function fxStop(){ try{ if(fxSrc) fxSrc.stop(); }catch(e){} fxSrc = null; $("fxPlay").textContent = "▶ Probehören"; }
+$("fxSel").addEventListener("change", fxStop);
+$("fxPlay").addEventListener("click", async ()=>{
+  if(fxSrc){ fxStop(); return; }
+  if(!waveBuf){ toast("Die Aufnahme ist noch nicht geladen."); return; }
+  const btn = $("fxPlay"); btn.disabled = true;
+  try{
+    const buf = await fxGet($("fxSel").value), c = ac(), a = $("dAudio"); a.pause();
+    const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); s.start(0, Math.min(a.currentTime||0, Math.max(0, buf.duration-0.5)));
+    s.onended = ()=>{ if(fxSrc===s) fxStop(); }; fxSrc = s; btn.textContent = "■ Stopp";
+    $("fxInfo").textContent = `Vorschau: ${$("fxSel").selectedOptions[0].textContent}`;
+  }catch(e){ $("fxInfo").textContent = "Der Effekt konnte nicht berechnet werden."; }
+  btn.disabled = false;
+});
+async function keepOriginal(r){
+  if(r.orig) return r.orig;
+  const b = await blobGet(r.id); if(!b) return null;
+  await blobPut("orig-"+r.id, b);
+  return {duration:r.duration||0, notes:r.notes||[], backing:r.backing||null, fileName:r.fileName||"", size:r.size||b.size};
+}
+$("fxApply").addEventListener("click", async ()=>{
+  const r = data.recordings.find(x=>x.id===openRec); if(!r || !waveBuf) return;
+  const kind = $("fxSel").value, btn = $("fxApply"); fxStop(); btn.disabled = true; btn.textContent = "Wird übernommen …";
+  try{
+    const buf = await fxGet(kind), orig = await keepOriginal(r), wav = toWav(buf);
+    await blobPut(r.id, wav);
+    await put("recordings", r.id, Object.assign({}, r, {orig, fx:(r.fx||[]).concat(kind), duration:buf.duration, size:wav.size, fileName:(r.fileName||"aufnahme").replace(/\.[^.]+$/,"")+".wav"}));
+    fxCache = null; audioFor = null; await showRec(r.id); toast(`${FX_NAMES[kind]} übernommen`);
+    $("fxInfo").textContent = "Übernommen. Du kannst weitere Effekte darauf setzen.";
+  }catch(e){ $("fxInfo").textContent = "Das hat nicht geklappt. Versuch es noch einmal."; }
+  btn.disabled = false; btn.textContent = "Übernehmen";
+});
+$("fxUndo").addEventListener("click", async ()=>{
+  const r = data.recordings.find(x=>x.id===openRec); if(!r || !r.orig) return;
+  const btn = $("fxUndo");
+  if(btn.dataset.sure !== "1"){ btn.dataset.sure = "1"; btn.textContent = "Wirklich alle Änderungen verwerfen?"; setTimeout(()=>{ btn.dataset.sure=""; btn.textContent="↺ Original wiederherstellen"; }, 3000); return; }
+  btn.dataset.sure = ""; btn.textContent = "↺ Original wiederherstellen";
+  try{
+    const b = await blobGet("orig-"+r.id); if(!b){ toast("Das Original wurde nicht gefunden."); return; }
+    await blobPut(r.id, b); await blobDel("orig-"+r.id);
+    await put("recordings", r.id, Object.assign({}, r, r.orig, {orig:null, fx:[]}));
+    fxStop(); fxCache = null; audioFor = null; await showRec(r.id); toast("Original wiederhergestellt");
+  }catch(e){ toast("Das hat nicht geklappt."); }
+});
+
 /* Backing-Track in der Detailansicht: mischen, anhören, exportieren */
 let detBt = null, mixBuf = null, mixUrl = null, mixTimer = null;
 function curBacking(){ const r = data.recordings.find(x=>x.id===openRec); return r && r.backing; }
@@ -800,13 +1005,14 @@ async function showRec(id){
   }
   renderDetail();
 }
-function closeRec(){ openRec = null; $("dAudio").pause(); $("recDetail").hidden = true; $("recList").hidden = false; }
+function closeRec(){ fxStop(); openRec = null; $("dAudio").pause(); $("recDetail").hidden = true; $("recList").hidden = false; }
 function renderDetail(){
   const r = data.recordings.find(x=>x.id===openRec);
   if(!r){ closeRec(); return; }
   const a = AREAS[r.area] || AREAS.audio, proj = data.projects.find(p=>p.id===r.projectId);
   $("dTitle").textContent = r.title;
-  $("dMeta").innerHTML = `<span>${mmss(r.duration)}</span><span>${a.name}</span>${proj?`<span>${esc(proj.title)}</span>`:''}${r.size?`<span>${mb(r.size)}</span>`:''}`;
+  $("dMeta").innerHTML = `<span>${mmss(r.duration)}</span><span>${a.name}</span>${proj?`<span>${esc(proj.title)}</span>`:''}${r.size?`<span>${mb(r.size)}</span>`:''}${(r.fx||[]).length?`<span>FX: ${r.fx.map(k=>FX_NAMES[k]||k).join(" · ")}</span>`:''}`;
+  $("fxUndo").hidden = !r.orig;
   const notes = (r.notes||[]).slice().sort((x,y)=>x.t-y.t);
   $("dNotes").innerHTML = notes.map(n=>`<div class="note-row"><button class="ts" data-seek="${n.t}">${mmss(n.t)}</button><p>${esc(n.text)}</p><button class="ghost" data-del-note="${esc(n.id)}" aria-label="Notiz löschen">✕</button></div>`).join("")
     || '<p class="empty">Noch keine Notizen. Spiel die Aufnahme ab und halte an der richtigen Stelle fest, was dir auffällt.</p>';
@@ -826,13 +1032,13 @@ $("recDelete").addEventListener("click", async ()=>{
   const btn = $("recDelete");
   if(confirmRec !== openRec){ confirmRec = openRec; btn.textContent = "Wirklich löschen?"; setTimeout(()=>{ confirmRec=null; btn.textContent="Aufnahme löschen"; }, 3000); return; }
   const id = openRec;
-  try{ await del("recordings", id); try{ await blobDel(id); await blobDel("bt-"+id); }catch(e){} confirmRec=null; btn.textContent="Aufnahme löschen"; closeRec(); toast("Aufnahme gelöscht"); }catch(e){}
+  try{ await del("recordings", id); try{ await blobDel(id); await blobDel("bt-"+id); await blobDel("orig-"+id); }catch(e){} confirmRec=null; btn.textContent="Aufnahme löschen"; closeRec(); toast("Aufnahme gelöscht"); }catch(e){}
 });
 
 /* ---------- Klicks ---------- */
 document.addEventListener("click", async e=>{
   const t = e.target.closest("button,[data-area]"); if(!t) return;
-  if(t.dataset.askIdea){ const i = data.ideas.find(x=>x.id===t.dataset.askIdea); if(i) askAI(`Hilf mir, diese Idee weiterzuentwickeln (${(AREAS[i.area]||AREAS.song).name}): ${i.text}`); return; }
+  if(t.dataset.askIdea){ const i = data.ideas.find(x=>x.id===t.dataset.askIdea); if(i) kiPrefill(`Hilf mir, diese Idee weiterzuentwickeln (${(AREAS[i.area]||AREAS.song).name}): ${i.text}`); return; }
   if(t.dataset.delIdea){ try{ await del("ideas", t.dataset.delIdea); }catch(err){} return; }
   if(t.dataset.filter){ ideaFilter = t.dataset.filter; render(); return; }
   if(t.dataset.pfilter){ projFilter = t.dataset.pfilter; render(); return; }
@@ -876,16 +1082,63 @@ function offline(q){
   const n = [data.ideas.filter(inArea).length, data.projects.filter(inArea).length, data.recordings.filter(inArea).length];
   return `Die KI ist hier gerade nicht verfügbar. In deinem Gedächtnis${hit?` (${hit[1].name})`:""} liegen ${n[0]} Ideen, ${n[1]} Projekte und ${n[2]} Aufnahmen.`;
 }
+const KI_CHIPS = [
+  ["Oktave höher üben", p=>`Ich will den Refrain von „${p}“ eine Oktave höher singen. Gib mir einen Übungsplan für 15 Minuten am Tag: Einsingen, Übergang ins hohe Register, Atmung, und woran ich merke, dass es klappt.`],
+  ["Hook schärfen", p=>`Schreib mir 5 Varianten für die Hook von „${p}“ – kurz, eingängig, mit Jazz- und Blues-Feeling.`],
+  ["Neue Strophe", p=>`Schreib für „${p}“ eine neue zweite Strophe im gleichen Ton und Versmaß, die eine kleine Geschichte erzählt.`],
+  ["Reime finden", p=>`Gib mir Reim- und Bild-Ideen für „${p}“: 10 starke Reimpaare und 5 Bilder, die zur Stimmung passen.`],
+  ["Akkorde & Arrangement", p=>`Schlag mir für „${p}“ Akkord-Varianten (gern mit Jazz-Färbung) und ein einfaches Arrangement vor: Intro, Strophe, Refrain, Bridge, Outro.`],
+  ["Feedback zu Takes", p=>`Schau dir die Notizen zu meinen Aufnahmen an${p!=="meinem Projekt"?` (vor allem zu „${p}“)`:""} und sag mir konkret, was ich beim nächsten Take besser machen kann.`],
+  ["Einsingen 10 Min", ()=>`Gib mir ein 10-Minuten-Einsingprogramm für heute, Schritt für Schritt mit Zeitangaben.`],
+  ["Podcast-Folge planen", p=>`Plane die nächste Folge von „Rich without Money“${p!=="meinem Projekt"?` mit Bezug zu „${p}“`:""}: Ablauf, Leitfragen, Intro-Text und ein starker Schlusssatz.`],
+  ["Cover-Bild-Prompt", p=>`Schreib mir 3 Bild-Prompts (auf Englisch) für ein Cover zu „${p}“ im Stil meines Logos: tiefes Grün, Sonnengelb, Creme, warm und reduziert. Für Canva oder Microsoft Designer.`],
+];
+function kiProject(){ return data.projects.find(x=>x.id===$("kiProj").value) || null; }
+function renderKi(){
+  const sel = $("kiProj"), cur = sel.value;
+  sel.innerHTML = `<option value="">Alle Bereiche</option>` + data.projects.slice().sort(byNew).map(p=>`<option value="${esc(p.id)}">${esc(p.title)}</option>`).join("");
+  sel.value = data.projects.some(p=>p.id===cur) ? cur : "";
+  $("kiChips").innerHTML = KI_CHIPS.map((c,i)=>`<button type="button" class="chip" data-ki="${i}">${esc(c[0])}</button>`).join("");
+}
+function kiPrefill(text){
+  if(location.hash!=="#chat") location.hash = "chat";
+  const inp = $("chatInput"); inp.value = text; setTimeout(()=>{ inp.focus(); inp.scrollIntoView({block:"center"}); }, 60);
+}
+$("kiChips").addEventListener("click", e=>{
+  const b = e.target.closest("[data-ki]"); if(!b) return;
+  const p = kiProject(); kiPrefill(KI_CHIPS[Number(b.dataset.ki)][1](p ? p.title : "meinem Projekt"));
+});
+function kiShowReply(text){
+  const p = kiProject();
+  $("kiReply").hidden = false; $("kiReplyText").value = text || "";
+  $("kiSave").textContent = p ? `In „${p.title.slice(0,24)}${p.title.length>24?"…":""}“ speichern` : "Als Idee speichern";
+}
+$("kiProj").addEventListener("change", ()=>{ if(!$("kiReply").hidden) kiShowReply($("kiReplyText").value); });
+$("kiPaste").addEventListener("click", async ()=>{
+  try{ const t = await navigator.clipboard.readText(); if(t){ $("kiReplyText").value = t; return; } }catch(e){}
+  $("kiReplyText").focus(); toast("Lange ins Feld drücken und „Einfügen“ wählen.");
+});
+$("kiSave").addEventListener("click", async ()=>{
+  const text = $("kiReplyText").value.trim(); if(!text){ $("kiReplyText").focus(); toast("Füg zuerst die Antwort ein."); return; }
+  const p = kiProject(), stamp = new Date().toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"});
+  try{
+    if(p){ await put("projects", p.id, Object.assign({}, p, {notes:`${p.notes?p.notes+"\n\n":""}KI-STUDIO (${stamp})\n${text}`})); toast(`In „${p.title}“ gespeichert`); }
+    else { await put("ideas", newId("i"), {text, area:"song", ts:Date.now(), created:Date.now()}); toast("Als Idee gespeichert"); }
+    say(text); $("kiReplyText").value = ""; $("kiReply").hidden = true;
+  }catch(e){ toast("Speichern hat nicht geklappt."); }
+});
 async function askAI(q){
   q = (q||"").trim(); if(!q) return;
   if(location.hash!=="#chat") location.hash = "chat";
   if(busy){ busy.abort(); }
   say(q, true);
   const out = say("…");
+  const kp = kiProject(); if(kp) q = `${q}\n\n(Aktuelles Projekt: ${kp.title}${kp.next?`, nächster Schritt: ${kp.next}`:""}${kp.notes?`\nNotizen:\n${kp.notes.slice(0,2500)}`:""})`;
   if(!sample){
     const full = `${SYSTEM}\n\nGEDÄCHTNIS:\n${memory()}\n\nANFRAGE:\n${q}`;
     try{ await navigator.clipboard.writeText(full); }catch(e){}
-    out.textContent = "Ich öffne Claude mit deinem Prompt und deinem Gedächtnis. Falls das Feld dort leer ist: lange drücken und „Einfügen“ wählen, der Text ist kopiert.";
+    out.textContent = "Ich öffne Claude mit deinem Prompt und deinem Studio-Gedächtnis. Falls das Feld dort leer ist: lange drücken und „Einfügen“ wählen – der Text ist kopiert. Danach die Antwort hier unten speichern.";
+    kiShowReply("");
     const a = document.createElement("a"); a.href = "https://claude.ai/new?q=" + encodeURIComponent(full.slice(0, 6000)); a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove();
     return;
   }
@@ -896,7 +1149,7 @@ async function askAI(q){
   $("chatSend").textContent = "Stopp";
   try{
     const r = await sample(msgs, {cache:false, signal:ctl.signal, onText:({text})=>{ out.textContent = text; }});
-    out.textContent = r.text; history.push({role:"assistant", content:r.text});
+    out.textContent = r.text; history.push({role:"assistant", content:r.text}); kiShowReply(r.text); $("kiReplyHint").textContent = "Du kannst die Antwort anpassen und speichern.";
   }catch(e){
     if(e && e.name==="AbortError"){ out.textContent += " (abgebrochen)"; }
     else if(e && e.code==="rate_limited"){ out.textContent = "Gerade sind zu viele Anfragen gelaufen. Versuch es in ein paar Minuten noch einmal."; }
@@ -906,18 +1159,19 @@ async function askAI(q){
   }
   if(busy===ctl){ busy = null; $("chatSend").textContent = "Senden"; }
 }
-say("Hallo! Schreib mir einen Prompt, zum Beispiel eine Hook-Idee, ein Podcast-Thema oder eine Frage zu einer Aufnahme. Ich kenne alles, was du im Studio festgehalten hast.");
+say("Willkommen im KI-Studio. Tipp oben auf einen Schnellstart oder schreib deinen eigenen Prompt. Ich kenne alles, was du im Studio festgehalten hast.");
 $("chatForm").addEventListener("submit", e=>{
   e.preventDefault();
   if(busy){ busy.abort(); return; }
   const inp = $("chatInput"), q = inp.value; inp.value = ""; askAI(q);
 });
+$("chatInput").addEventListener("input", e=>{ e.target.style.height = "auto"; e.target.style.height = Math.min(160, e.target.scrollHeight) + "px"; });
 $("ideaAsk").addEventListener("click", ()=>{
   const t = $("ideaText"), text = t.value.trim(); if(!text){ t.focus(); toast("Schreib zuerst etwas ins Feld."); return; }
-  t.value = ""; askAI(`${text}\n\n(Bereich: ${AREAS[$("ideaArea").value].name})`);
+  t.value = ""; kiPrefill(`${text}\n\n(Bereich: ${AREAS[$("ideaArea").value].name})`);
 });
 (async ()=>{ try{ sample = window.claude && window.claude.use ? await window.claude.use("sample") : null; }catch(e){ sample = null; }
-  if(!sample) $("chatLead").textContent = "Schreib einen Prompt. Ich öffne damit Claude, zusammen mit deinen Ideen, Projekten und Notizen.";
+  if(!sample) $("chatLead").textContent = "Wähl ein Projekt und einen Schnellstart – oder schreib selbst. Beim Senden öffnet sich Claude mit deinem Studio-Wissen; die Antwort speicherst du hier im Projekt.";
 })();
 
 /* ---------- Installierte App: immer die neueste Version laden ---------- */
