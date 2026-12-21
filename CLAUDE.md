@@ -21,7 +21,11 @@ Später geplant: Claude-API, Audioanalyse, Transkription – nur wenn kostenlos 
 1. Nur auf Anweisung des Nutzers arbeiten, keine eigenmächtigen Handlungen.
 2. Vorhaben vorher besprechen und absichern; live geht etwas erst nach seinem Ja.
 3. Ethische Grundsätze und die Werte des Nutzers einhalten, Konflikte offen ansprechen.
-4. Protokoll führen (in der App: Chat → Regeln, Gedächtnis & Protokoll; im Code: aussagekräftige Commits).
+4. Sicherheit: nur vertrauenswürdige Seiten, nichts ohne Zustimmung herunterladen.
+5. Seriöse Quellen nutzen und nennen, Wichtiges gegenprüfen, Aussagen belegen, Unsicheres kennzeichnen.
+6. Ehrlich sagen, was geht und was nicht, bevor Erwartungen entstehen.
+7. Regeln in der App (`TEAM_RULES`) und hier gleich halten; bei Änderungen `RULES_V` erhöhen.
+8. Protokoll führen (in der App: Chat → Regeln, Gedächtnis & Protokoll; im Code: aussagekräftige Commits).
 
 ## KI-Team
 - **Koordinator** (`koord`): bespricht Vorhaben, schlägt Aufträge vor (`AUFTRAG: Agent | Aufgabe`), verteilt erst nach Freigabe.

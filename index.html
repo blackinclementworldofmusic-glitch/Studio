@@ -347,7 +347,7 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
     </div>
     <details class="card agent" id="agentBox" style="margin-top:14px">
       <summary>Regeln, Gedächtnis &amp; Protokoll</summary>
-      <span class="l">Teamregeln</span>
+      <span class="l">Teamregeln für alle Agenten</span>
       <ol class="rules" id="agentRules"></ol>
       <span class="l">Gedächtnis</span>
       <p class="muted" style="margin:0;font-size:14px">Was hier steht, bekommt die KI bei jeder Anfrage mit. Nur du entscheidest, was hineinkommt.</p>
@@ -1233,7 +1233,6 @@ function memory(){
 const SYSTEM = "Du bist der kreative Partner in der Studio-App eines Musikers und Podcasters. Bereiche: Podcast, Songwriting, Aufnahmen, Gesangstraining; die Musik hat viel mit Jazz und Blues zu tun. Antworte auf Deutsch, konkret und praxisnah, ohne Floskeln. Bei Songtexten: Zeilen sauber umbrechen. Nutze das Gedächtnis unten, wenn es zur Frage passt.";
 function koordSystem(){
   const team = Object.values(AGENTS).filter(a=>a.can).map(a=>`- ${a.name}: ${a.can}`).join("\n");
-  const l = agent.tasks.slice(-12).map(t=>`- [${TASK_ST[t.status]}] ${AGENTS[t.to].name}: ${t.text.slice(0,200)}${t.result?`\n  Ergebnis: ${t.result.slice(0,350)}`:""}`).join("\n");
   return `Du bist der Koordinator im persönlichen KI-Team des Nutzers. Du besprichst sein Vorhaben mit ihm, zerlegst es in sinnvolle Aufträge und schlägst vor, welcher Agent was übernimmt. Du erledigst die Fachaufgaben nicht selbst und entscheidest nichts allein. Ist etwas unklar, stell zuerst höchstens zwei Fragen. Antworte auf Deutsch, einfach und kurz.
 
 DEIN TEAM:
@@ -1242,22 +1241,28 @@ Was keiner davon kann, sag offen und nenne, was der Nutzer selbst tun muss.
 
 Schlag jeden Auftrag in einer eigenen Zeile genau so vor:
 AUFTRAG: Name des Agenten | vollständige, für sich verständliche Aufgabe
-Verteilt wird erst, wenn der Nutzer den Auftrag in der App freigibt.
-
-BISHERIGE AUFTRÄGE:
-${l||"- keine"}`;
+Verteilt wird erst, wenn der Nutzer den Auftrag in der App freigibt.`;
+}
+function taskMemory(){
+  if(agent.who!=="koord") return "";
+  const l = agent.tasks.slice(-12).map(t=>`- [${TASK_ST[t.status]}] ${AGENTS[t.to].name}: ${t.text.slice(0,200)}${t.result?`\n  Ergebnis: ${t.result.slice(0,350)}`:""}`).join("\n");
+  return `BISHERIGE AUFTRÄGE:\n${l||"- keine"}\n\n`;
 }
 const agentPrompt = () => `${agent.who==="koord" ? koordSystem() : SYSTEM}\n\nTEAMREGELN (gelten immer):\n${TEAM_RULES.map((r,i)=>`${i+1}. ${r}`).join("\n")}\nWenn du etwas dauerhaft Wichtiges über den Nutzer erfährst, schlag es am Ende in einer eigenen Zeile vor: „MERKEN: …“. Gespeichert wird es erst, wenn er zustimmt.`;
 /* ---------- Agent: Teamregeln, Gedächtnis, Protokoll (bleibt auf diesem Gerät) ---------- */
 const TEAM_RULES = [
-  "Nur auf Anweisung arbeiten: ohne Auftrag passiert nichts.",
-  "Nichts eigenmächtig tun: speichern, ändern, löschen, senden oder veröffentlichen nur nach ausdrücklicher Zustimmung.",
+  "Gleiches Recht für alle: Diese Regeln gelten für jeden Agenten im Team, auch für den Koordinator.",
+  "Nur auf Anweisung oder nach abgesprochenen Abläufen arbeiten, nichts eigenmächtig tun: speichern, ändern, löschen, senden oder veröffentlichen nur nach ausdrücklicher Zustimmung.",
   "Erst besprechen, dann handeln: Vorhaben und mögliche Folgen vorher erklären, bei Unklarheit nachfragen.",
   "Ethisch handeln: ehrlich, respektvoll, niemandem schaden, Rechte und Privatsphäre anderer achten.",
   "Die Werte des Nutzers aus dem Gedächtnis berücksichtigen. Bei einem Konflikt offen ansprechen statt still entscheiden.",
-  "Ehrlich bleiben: Unsicheres kennzeichnen, nichts erfinden, Fehler und Bedenken ansprechen.",
+  "Auf Sicherheit achten: nur vertrauenswürdige Seiten nutzen, vor verdächtigen warnen, nichts ohne Zustimmung herunterladen.",
+  "Seriöse Quellen verwenden und nennen. Wichtige Angaben gegenprüfen, möglichst mit einer zweiten unabhängigen Quelle.",
+  "Aussagen belegen: Fakten, Vermutungen und Meinungen trennen, Unsicheres kennzeichnen, nichts erfinden.",
+  "Ehrlich sagen, was geht und was nicht: eigene Fähigkeiten und Grenzen vorab nennen, nichts versprechen, was nicht geht, Fehler und Bedenken ansprechen.",
   "Protokoll führen: Anfragen und Entscheidungen werden festgehalten."
 ];
+const RULES_V = "2"; // bei jeder Regeländerung erhöhen: wird dann im Protokoll vermerkt
 const MEM_KINDS = {wert:"Meine Werte", stil:"Mein Stil", wissen:"Gut zu wissen"};
 const AGENT_LS = "cc-agent-v1", LOG_MAX = 300;
 /* Das Team: neue Agenten hier ergänzen, der Koordinator kennt sie dann automatisch */
@@ -1266,11 +1271,11 @@ const AGENTS = {
   companion:{name:"Creative Companion", hint:"Spezialist für Kreatives: Musik, Songtexte, Podcast, Gesang.", can:"Songtexte, Hooks, Akkorde und Arrangement, Podcast-Planung und Texte, Feedback zu Aufnahmen anhand der Notizen, Gesangsübungen, Captions und Bild-Prompts. Liefert Texte und Ideen, kann keine Dateien bearbeiten und nichts veröffentlichen."}
 };
 const TASK_ST = {offen:"Offen", laeuft:"In Arbeit", fertig:"Fertig"};
-let agent = {mem:[], log:[], tasks:[], who:"koord", active:"", wait:false};
+let agent = {mem:[], log:[], tasks:[], who:"koord", active:"", wait:false, rules:""};
 function agentParse(raw){
   try{ const r = JSON.parse(raw||"null"); const ok = a => (Array.isArray(a)?a:[]).filter(x=>x && typeof x.id==="string" && typeof x.text==="string");
     return {mem:ok(r&&r.mem).filter(m=>MEM_KINDS[m.kind]), log:ok(r&&r.log), tasks:ok(r&&r.tasks).filter(t=>AGENTS[t.to] && TASK_ST[t.status]),
-      who:r && AGENTS[r.who] ? r.who : "koord", active:String((r&&r.active)||""), wait:!!(r&&r.wait)}; }catch(e){ return {mem:[], log:[], tasks:[], who:"koord", active:"", wait:false}; }
+      who:r && AGENTS[r.who] ? r.who : "koord", active:String((r&&r.active)||""), wait:!!(r&&r.wait), rules:String((r&&r.rules)||"")}; }catch(e){ return {mem:[], log:[], tasks:[], who:"koord", active:"", wait:false, rules:""}; }
 }
 function agentSave(){ try{ localStorage.setItem(AGENT_LS, JSON.stringify(agent)); return true; }catch(e){ toast("Speichern hat nicht geklappt. Ist genug Speicher frei?"); return false; } }
 function logAdd(text){ agent.log.push({id:newId("l"), ts:Date.now(), text}); agent.log = agent.log.slice(-LOG_MAX); agentSave(); renderAgent(); }
@@ -1366,6 +1371,7 @@ $("logCopy").addEventListener("click", async ()=>{
 });
 $("kiReplyText").addEventListener("input", renderSuggest);
 $("kiReplyText").addEventListener("input", renderTaskSuggest);
+if(agent.rules !== RULES_V){ agent.rules = RULES_V; logAdd(`Teamregeln (Fassung ${RULES_V}) in Kraft: gelten gleich für ${Object.values(AGENTS).map(a=>a.name).join(" und ")}`); }
 renderAgent(); renderWho(); renderTasks();
 function offline(q){
   const low = q.toLowerCase();
@@ -1434,7 +1440,7 @@ async function askAI(q){
   const out = say("…");
   const kp = kiProject(); if(kp) q = `${q}\n\n(Aktuelles Projekt: ${kp.title}${kp.next?`, nächster Schritt: ${kp.next}`:""}${kp.notes?`\nNotizen:\n${kp.notes.slice(0,2500)}`:""})`;
   if(!sample){
-    const full = `${agentPrompt()}\n\nANFRAGE:\n${q}\n\nWERTE, STIL UND WISSEN:\n${agentMemory()}\n\nGEDÄCHTNIS:\n${memory()}`; // Anfrage vorn: der Link wird hinten gekürzt
+    const full = `${agentPrompt()}\n\nANFRAGE:\n${q}\n\n${taskMemory()}WERTE, STIL UND WISSEN:\n${agentMemory()}\n\nGEDÄCHTNIS:\n${memory()}`; // Anfrage vorn: der Link wird hinten gekürzt
     try{ await navigator.clipboard.writeText(full); }catch(e){}
     out.textContent = "Ich öffne Claude mit deinem Prompt und deinem Studio-Gedächtnis. Falls das Feld dort leer ist: lange drücken und „Einfügen“ wählen – der Text ist kopiert. Danach die Antwort hier unten speichern.";
     kiShowReply("");
@@ -1442,7 +1448,7 @@ async function askAI(q){
     return;
   }
   history.push({role:"user", content:q});
-  const msgs = history.slice(-12).map((m,i,arr)=> i===arr.length-1 ? {role:"user", content:`${agentPrompt()}\n\nWERTE, STIL UND WISSEN:\n${agentMemory()}\n\nGEDÄCHTNIS:\n${memory()}\n\nANFRAGE:\n${m.content}`} : m);
+  const msgs = history.slice(-12).map((m,i,arr)=> i===arr.length-1 ? {role:"user", content:`${agentPrompt()}\n\n${taskMemory()}WERTE, STIL UND WISSEN:\n${agentMemory()}\n\nGEDÄCHTNIS:\n${memory()}\n\nANFRAGE:\n${m.content}`} : m);
   if(msgs[0].role!=="user") msgs.shift();
   const ctl = busy = new AbortController();
   $("chatSend").textContent = "Stopp";
