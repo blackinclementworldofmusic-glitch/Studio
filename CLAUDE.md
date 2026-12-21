@@ -2,6 +2,15 @@
 
 Antworten auf Deutsch, einfach und Schritt für Schritt (Nutzer ist nicht technisch, arbeitet am Android-Handy).
 
+## Vision (Projektauftrag „Creative Companion AI“)
+Persönlicher KI-Kreativassistent als hochwertige, ruhige Web-App für Handy und Computer, mit gemeinsamer KI und gemeinsamem Gedächtnis.
+Bereiche: Podcast, Songwriting, Musik- und Audioaufnahmen, Gesangstraining (dazu TheBIGBrotherhood).
+Später geplant: Claude-API, Audioanalyse, Transkription – nur wenn kostenlos oder nach Rückfrage.
+
+## Arbeitsweise
+- Kleine Etappen, vor jedem größeren Schritt erklären, was passiert, und regelmäßig testen.
+- Vorher fragen: bei kostenpflichtigen Diensten, beim Veröffentlichen von Daten und beim Verbinden externer Konten.
+
 ## Grundregeln (vor jeder neuen Funktion prüfen)
 1. **Kostenlos**: nichts mit laufenden Kosten (kein Abo, keine bezahlte API, kein kostenpflichtiges Hosting).
 2. **Wenig Aufwand**: wenn ein vorhandenes kostenloses Werkzeug (z. B. BandLab, CapCut, Canva) schneller und besser ist, das empfehlen statt nachbauen.
