@@ -17,7 +17,7 @@
   /* Farben aus dem Logo „Rich without Money“: tiefes Grün, Petrol-Kreis, Sonnengelb, Creme */
   --bg:#04332e; --surface:#0b433c; --line:#1a5a51; --ink:#f4efe0; --muted:#a8c3bc;
   --accent:#f8ba30; --accent-ink:#04332e; --accent-soft:#f8ba3024; --danger:#f2917f;
-  --podcast:#f8ba30; --song:#c4b5ff; --audio:#7fd6c6; --voice:#f497b2;
+  --podcast:#f8ba30; --song:#c4b5ff; --audio:#7fd6c6; --voice:#f497b2; --tbb:#f4efe0;
   --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
   --body:"Figtree",ui-sans-serif,system-ui,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
@@ -50,6 +50,7 @@ textarea::placeholder,input::placeholder{color:var(--muted)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .row > select{flex:1 1 55%;min-width:0;width:auto}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#areas > :last-child:nth-child(odd){grid-column:1/-1}
 button{font:600 15px var(--body);border:0;border-radius:10px;padding:11px 16px;cursor:pointer;background:var(--accent);color:var(--accent-ink);min-height:44px}
 button.sec{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
 button.ghost{background:transparent;color:var(--muted);padding:8px 10px;min-height:40px;font-weight:500}
@@ -123,7 +124,7 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
         <button type="button" class="sec" id="ideaAsk">An KI</button>
       </div>
     </form>
-    <h2>Deine vier Bereiche</h2>
+    <h2>Deine Bereiche</h2>
     <div class="grid2" id="areas"></div>
     <h2>Aktive Projekte</h2>
     <div class="list" id="startProjects"></div>
@@ -241,7 +242,8 @@ const AREAS = {
   podcast:{name:"Podcast", hint:"Folgen, Themen, Gäste", c:"var(--podcast)"},
   song:{name:"Songwriting", hint:"Texte, Hooks, Akkorde", c:"var(--song)"},
   audio:{name:"Aufnahmen", hint:"Takes, Mixe, Sounds", c:"var(--audio)"},
-  voice:{name:"Gesangstraining", hint:"Übungen, Fortschritt", c:"var(--voice)"}
+  voice:{name:"Gesangstraining", hint:"Übungen, Fortschritt", c:"var(--voice)"},
+  tbb:{name:"TheBIGBrotherhood", hint:"Coaching, Gemeinschaft, Formate", c:"var(--tbb)"}
 };
 const COLLS = ["ideas","projects","recordings"];
 const data = {ideas:[], projects:[], recordings:[]};
@@ -402,6 +404,11 @@ const DAILY = [
   ["podcast","Säule Natur & Kreativität: Mach ein Foto auf einem Spaziergang und schreib drei Sätze dazu – Einstieg für eine Folge."],
   ["podcast","Sprich dein Intro heute zweimal ein: einmal die lange, einmal die kurze Variante. Welche klingt mehr nach dir?"],
   ["song","Könnte „My best part“ oder „You're with me“ als Musik-Beispiel in einer Podcast-Folge laufen? Welche Zeile passt zu „reich ohne Geld“?"],
+  ["tbb","Brotherhood: Welche drei Fragen würdest du beim ersten Kennenlernen stellen, damit sich jemand wirklich gesehen fühlt?"],
+  ["tbb","Brotherhood: Plane ein Erlebnisformat, das nichts kostet – Natur, Bewegung und Musik in einem Nachmittag."],
+  ["tbb","Brotherhood × Podcast: Welche Säule aus TheBIGBrotherhood wäre ein gutes Thema für eine Folge „Rich without Money“?"],
+  ["tbb","Brotherhood × Musik: Wie könnte ein gemeinsamer Songwriting-Abend für junge Menschen ablaufen? Schreib drei Schritte auf."],
+  ["tbb","Brotherhood: Formuliere in einem Satz, was „Eigenständigkeit statt Abhängigkeit vom Coach“ für dich praktisch heißt."],
   ["audio","Nimm heute ein Geräusch aus deiner Umgebung auf, das als Intro taugen könnte."],
   ["audio","Nimm einen Song nur mit Stimme und Fingerschnippen auf – wie in einer Late-Night-Jazzbar."],
   ["audio","Hör dir deine letzte Aufnahme an und setz drei Notizen: was gut ist, was weg kann, was fehlt."],
@@ -789,6 +796,61 @@ INTRO KURZ
 VERKNÜPFUNGEN
 • Säule Musik: deine eigenen Songs („You're with me“, „My best part“) als Beispiel oder Jingle
 • Folge 1: „Was heißt eigentlich reich?“`},
+  {coll:"projects", id:"p-tbb-konzept", title:"TheBIGBrotherhood – Konzept", area:"tbb", status:"In Arbeit",
+   next:"Erstes Erlebnisformat planen (Natur, Sport oder Musik)", notes:`Find yourself. Discover life. Shape your future.
+Eine Gemeinschaft für persönliche Entwicklung, echte Begegnungen und ein selbstbestimmtes Leben.
+
+„Rich without money“
+Wahrer Reichtum ist keine Frage des Geldes, sondern der Art, wie wir unser Leben gestalten. [R.D.]
+Wahrer Reichtum bedeutet nicht, Geld abzulehnen. Er bedeutet, den eigenen Wert nicht am Geld zu messen und auch jenseits materiellen Besitzes Lebensqualität, Freiheit und Erfüllung zu entdecken.
+
+DIE IDEE
+TheBIGBrotherhood begleitet junge Menschen (16–25 Jahre) auf ihrem Weg in eine selbstbestimmte, vielfältige und erfüllte Zukunft – Menschen, die ihren eigenen Weg finden und ihre Lebensgestaltung aktiv in die Hand nehmen möchten.
+Als Coach bzw. Wegbegleiter und Impulsgeber unterstütze ich junge Menschen dabei, ihre Stärken zu entdecken, ihre Schwächen anzunehmen, eigene Ressourcen zu nutzen und ihren individuellen Lebensweg zu gestalten.
+Ich sage dir nicht, wie du leben sollst, sondern helfe dir dabei, eigene Antworten und Handlungsmöglichkeiten zu finden.
+Im Mittelpunkt steht die Überzeugung, dass wahre Lebensqualität nicht durch materiellen Besitz entsteht, sondern durch Freiheit, persönliche Entwicklung, echte Begegnungen und die Fähigkeit, die kleinen und großen Schätze des Lebens wahrzunehmen.
+Konkret: mehr Selbstvertrauen, ein besseres Verständnis der eigenen Stärken, mehr Struktur im Alltag, neue Interessen, soziale Kontakte und konkrete nächste Schritte für die Zukunft.
+
+DIE FÜNF SÄULEN
+1. Persönlichkeit & Selbstvertrauen – eigene Stärken entdecken, Schwächen annehmen, Potenziale entfalten, Vertrauen in die eigenen Fähigkeiten entwickeln.
+2. Vielfalt & Gemeinschaft – unterschiedliche Lebenswelten kennenlernen, Offenheit und Respekt leben, durch gemeinsame Erfahrungen Zusammenhalt schaffen.
+3. Bewegung & Balance – Sport und Bewegung als Quelle von Energie, Ausgleich, Struktur und körperlichem Wohlbefinden.
+4. Natur & Achtsamkeit – die Natur bewusst erleben, zur Ruhe kommen, Kraft schöpfen, die kleinen Dinge des Lebens neu wahrnehmen.
+5. Musik & Kreativität – sich durch Musik und kreative Erlebnisse ausdrücken, neue Interessen entdecken, Freude, Inspiration und emotionalen Ausgleich finden.
+Im Mittelpunkt steht die persönliche Entwicklung. Sport, Natur, Musik und Vielfalt sind unterschiedliche Wege, um Selbstvertrauen, Lebensfreude, Gemeinschaft und Selbstständigkeit zu fördern.
+
+DAS ZIEL
+Junge Menschen ermutigen, neugierig zu bleiben, Neues auszuprobieren, eigene Wege zu gehen und ihr Leben bewusst und vielfältig zu gestalten.
+TheBIGBrotherhood steht für Zusammenhalt, persönliche Freiheit und die Entdeckung des eigenen Reichtums – unabhängig vom Kontostand. Eine Gemeinschaft, in der Menschen voneinander lernen, sich respektieren, Erfahrungen teilen und sich unterstützen.
+Wahrer Reichtum bedeutet, das Leben in seiner Vielfalt zu entdecken und die Freiheit zu haben, es selbst zu gestalten.
+
+BAUSTEINE
+A. Orientierung & Zukunft – eigene Werte, Interessen und Ziele erkennen: Was möchte ich aus meinem Leben machen? Was ist mir wirklich wichtig? Welche nächsten Schritte kann ich gehen? Es geht nicht nur um Erlebnisse, sondern um Zukunftsgestaltung.
+B. Gemeinschaft & Zugehörigkeit – ein Raum, in dem junge Menschen sich angenommen fühlen, Kontakte knüpfen und Verantwortung füreinander übernehmen; praktisch erlebbar durch gemeinsame Aktivitäten, Gespräche und Projekte.
+C. Selbstwirksamkeit & Alltag – Möglichkeiten im Alltag einsetzen, Entscheidungen treffen, Verantwortung übernehmen, mit Rückschlägen umgehen, Routinen und gesunden Ausgleich entwickeln, Schritt für Schritt unabhängiger werden.
+
+FORMATE
+• 1:1-Coaching – individuelle Gespräche zu persönlichen Zielen, Herausforderungen und nächsten Schritten.
+• Erlebnisformate – gemeinsame Aktivitäten in Natur, Sport, Musik und kreative Erfahrungen.
+• Community – regelmäßige Treffen, gemeinsame Projekte, gegenseitiger Austausch.
+
+ABLAUF IN DER PRAXIS
+1. Kennenlernen – Was beschäftigt den jungen Menschen? Was macht ihm Freude? Was wünscht er sich für seine Zukunft?
+2. Entdecken – Stärken, Interessen, Werte und persönliche Ressourcen erkunden.
+3. Erleben – neue Erfahrungen durch Bewegung, Natur, Musik oder Gemeinschaft.
+4. Gestalten – Ziele formulieren, kleine Schritte planen, neue Routinen entwickeln.
+5. Weitergehen – Erfolge reflektieren, Fortschritte sichtbar machen, zunehmend selbstständig den eigenen Weg gestalten.
+
+HALTUNG UND GRENZEN
+• Freiwilligkeit und Vertrauen als Grundlage.
+• Respekt vor individuellen Lebenswegen und persönlichen Grenzen.
+• Wertschätzender Umgang mit unterschiedlichen Lebensrealitäten.
+• Eigenständigkeit statt Abhängigkeit vom Coach.
+• Klare Abgrenzung zu therapeutischer oder medizinischer Behandlung.
+
+VERKNÜPFUNGEN
+• Podcast „Rich without Money“: gleiche Haltung, fast gleiche Säulen (Musik, Bewegung, Natur, Gemeinschaft). Folgen können Brotherhood-Themen aufgreifen – und Teilnehmende als Gäste erzählen, was sie reich macht.
+• Musik & Kreativität: eigene Songs und Gesang als Erlebnisformat, z. B. gemeinsames Songwriting.`},
 ];
 async function seedAll(){
   await null; // erst nach dem Laden des ganzen Skripts starten
