@@ -89,6 +89,7 @@ button:disabled{opacity:.5}
 .beat{display:flex;gap:8px;justify-content:center}
 .beat i{width:12px;height:12px;border-radius:50%;background:var(--line)}
 .beat i.on{background:var(--accent)}
+input[type=range]{width:100%;accent-color:var(--accent);min-height:32px}
 input[type=number]{width:84px;font:16px var(--mono);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
 .check{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}
 .check input{width:20px;height:20px;accent-color:var(--accent)}
@@ -185,7 +186,14 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
         <button class="sec" id="pickFile">Datei wählen</button>
       </div>
       <details class="card" id="recSettings" style="margin-top:14px">
-        <summary style="cursor:pointer;font-weight:600;min-height:28px">Metronom &amp; Einzählen</summary>
+        <summary style="cursor:pointer;font-weight:600;min-height:28px">Backing-Track, Metronom &amp; Einzählen</summary>
+        <span class="l">Backing-Track / Instrumental</span>
+        <input type="file" id="btFile" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden>
+        <div class="row"><button type="button" class="sec" id="btPick">Datei wählen</button><span class="mono muted" id="btName">Kein Backing-Track</span><button type="button" class="ghost" id="btClear" hidden>Entfernen</button></div>
+        <label class="l" for="btVol">Lautstärke Backing-Track</label>
+        <input type="range" id="btVol" min="0" max="100" value="70">
+        <p class="muted" style="margin:0;font-size:14px">Läuft ab dem Start der Aufnahme im Takt mit. Kopfhörer benutzen, damit das Mikrofon nur deine Stimme aufnimmt. Spotify lässt sich nicht einbinden – nimm das Instrumental als Datei.</p>
+        <span class="l" style="margin-top:6px">Metronom</span>
         <div class="row"><label class="l" for="bpm">Tempo</label><input type="number" id="bpm" min="40" max="240" value="90" inputmode="numeric"><span class="mono muted">BPM</span><button type="button" class="sec" id="clickTest">Probehören</button></div>
         <label class="check"><input type="checkbox" id="countIn" checked> 4 Schläge einzählen vor der Aufnahme</label>
         <label class="check"><input type="checkbox" id="clickOn"> Klick während der Aufnahme (Kopfhörer benutzen)</label>
@@ -233,8 +241,18 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
         <p class="muted" style="margin:0;font-size:14px">Spring an die Stelle, an der es losgehen soll, und tippe „Anfang hier“. Dann dasselbe fürs Ende.</p>
         <div class="row"><button type="button" class="sec" id="cutStart">Anfang hier</button><button type="button" class="sec" id="cutEnd">Ende hier</button><span class="mono muted" id="cutInfo"></span></div>
         <div class="row"><button type="button" id="cutApply" disabled>Zuschneiden</button><button type="button" class="ghost" id="cutReset">Auswahl löschen</button></div>
+        <div id="mixBox" hidden style="display:grid;gap:8px;margin-top:6px">
+          <span class="l">Backing-Track: <span id="mixName"></span></span>
+          <label class="check"><input type="checkbox" id="mixOn" checked> Mit Backing-Track anhören und exportieren</label>
+          <label class="l" for="mixVol">Lautstärke Backing-Track</label>
+          <input type="range" id="mixVol" min="0" max="100" value="70">
+          <label class="l" for="mixOff">Stimme früher: <span id="mixOffVal">0 ms</span></label>
+          <input type="range" id="mixOff" min="0" max="400" step="10" value="0">
+          <p class="muted" style="margin:0;font-size:14px">Wenn deine Stimme hinterherhinkt, schieb den Regler nach rechts, bis es zusammen passt.</p>
+        </div>
         <span class="l" style="margin-top:6px">Exportieren</span>
-        <div class="row"><button type="button" class="sec" id="exportWav">Als WAV speichern</button></div>
+        <div class="row"><button type="button" class="sec" id="exportMp3">Als MP3 speichern</button><button type="button" class="sec" id="exportWav">Als WAV speichern</button></div>
+        <span class="mono muted" id="exportInfo"></span>
       </div>
       <h2>Notizen</h2>
       <div class="notes" id="dNotes"></div>
@@ -493,6 +511,24 @@ $("pickFile").addEventListener("click", ()=>$("recFile").click());
 /* In-App-Aufnahme, wo das Mikrofon erlaubt ist (installierte App); sonst der Rekorder des Handys */
 let mediaRec = null, recStream = null, recChunks = [], recT0 = 0, recTick = null, pendingDuration = 0;
 const canRecord = (()=>{ try{ return window.top===window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !!window.MediaRecorder; }catch(e){ return false; } })();
+/* Backing-Track für die Aufnahme */
+let btBlob = null, btBuf = null, btSrc = null, recBacking = null, pendingBacking = null;
+$("btPick").addEventListener("click", ()=>$("btFile").click());
+$("btFile").addEventListener("change", async e=>{
+  const f = e.target.files && e.target.files[0]; if(!f) return;
+  $("btName").textContent = "Lädt …";
+  try{ btBuf = await ac().decodeAudioData(await f.arrayBuffer()); btBlob = f; $("btName").textContent = `${f.name} · ${mmss(btBuf.duration)}`; $("btClear").hidden = false; }
+  catch(err){ btBuf = null; btBlob = null; $("btName").textContent = "Diese Datei kann ich nicht abspielen."; }
+});
+$("btClear").addEventListener("click", ()=>{ btBuf = null; btBlob = null; $("btFile").value = ""; $("btName").textContent = "Kein Backing-Track"; $("btClear").hidden = true; });
+function startBacking(){
+  recBacking = null; if(!btBuf) return;
+  const c = ac(), g = c.createGain(); g.gain.value = Number($("btVol").value)/100;
+  btSrc = c.createBufferSource(); btSrc.buffer = btBuf; btSrc.connect(g).connect(c.destination); btSrc.start();
+  recBacking = {blob: btBlob, name: btBlob.name, vol: Number($("btVol").value)};
+}
+function stopBacking(){ try{ if(btSrc) btSrc.stop(); }catch(e){} btSrc = null; }
+
 /* Metronom */
 let actx = null, metroTimer = null, metroNext = 0, metroBeat = 0, lvlRaf = null;
 function ac(){ if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==="suspended") actx.resume(); return actx; }
@@ -546,12 +582,13 @@ async function startRecording(){
 }
 function beginRecording(){
   $("recState").textContent = "● Aufnahme läuft";
+  startBacking();
   const type = ["audio/webm;codecs=opus","audio/mp4","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t)) || "";
   mediaRec = new MediaRecorder(recStream, type ? {mimeType:type} : undefined);
   recChunks = [];
   mediaRec.ondataavailable = e=>{ if(e.data && e.data.size) recChunks.push(e.data); };
   mediaRec.onstop = ()=>{
-    clearInterval(recTick); recStream.getTracks().forEach(t=>t.stop()); stopMetro(); cancelAnimationFrame(lvlRaf);
+    clearInterval(recTick); recStream.getTracks().forEach(t=>t.stop()); stopMetro(); cancelAnimationFrame(lvlRaf); stopBacking(); pendingBacking = recBacking;
     $("recorder").hidden = true; $("recordNow").disabled = false;
     const mt = mediaRec.mimeType || type || "audio/webm", ext = mt.includes("mp4") ? "m4a" : "webm";
     const file = new File(recChunks, `aufnahme.${ext}`, {type: mt});
@@ -563,7 +600,7 @@ function beginRecording(){
 }
 $("recStop").addEventListener("click", ()=>{
   if(mediaRec && mediaRec.state!=="inactive") mediaRec.stop();
-  else { stopMetro(); cancelAnimationFrame(lvlRaf); if(recStream) recStream.getTracks().forEach(t=>t.stop()); $("recorder").hidden = true; $("recordNow").disabled = false; }
+  else { stopMetro(); stopBacking(); cancelAnimationFrame(lvlRaf); if(recStream) recStream.getTracks().forEach(t=>t.stop()); $("recorder").hidden = true; $("recordNow").disabled = false; }
 });
 $("recordNow").addEventListener("click", ()=>{ if(canRecord) startRecording(); else $("recCapture").click(); });
 function takeFile(e, recorded){
@@ -580,9 +617,9 @@ function takeFile(e, recorded){
 }
 let previewUrl = null;
 function clearPreview(){ const a = $("rPreview"); a.pause(); a.removeAttribute("src"); a.load(); if(previewUrl){ URL.revokeObjectURL(previewUrl); previewUrl = null; } }
-$("recFile").addEventListener("change", e=>{ pendingDuration = 0; takeFile(e, false); });
-$("recCapture").addEventListener("change", e=>{ pendingDuration = 0; takeFile(e, true); });
-$("rCancel").addEventListener("click", ()=>{ clearPreview(); pendingFile=null; $("recFile").value=""; $("recCapture").value=""; $("recForm").hidden=true; });
+$("recFile").addEventListener("change", e=>{ pendingDuration = 0; pendingBacking = null; takeFile(e, false); });
+$("recCapture").addEventListener("change", e=>{ pendingDuration = 0; pendingBacking = null; takeFile(e, true); });
+$("rCancel").addEventListener("click", ()=>{ clearPreview(); pendingBacking = null; pendingFile=null; $("recFile").value=""; $("recCapture").value=""; $("recForm").hidden=true; });
 function probeDuration(blob){
   return new Promise(res=>{ const a = new Audio(), u = URL.createObjectURL(blob); const done = d=>{ URL.revokeObjectURL(u); res(isFinite(d)?d:0); };
     a.preload="metadata"; a.onloadedmetadata=()=>done(a.duration); a.onerror=()=>done(0); setTimeout(()=>done(0), 8000); a.src = u; });
@@ -594,7 +631,10 @@ $("recForm").addEventListener("submit", async e=>{
     const id = newId("r");
     await blobPut(id, pendingFile);
     const duration = (await probeDuration(pendingFile)) || pendingDuration;
-    await put("recordings", id, {title:$("rTitle").value.trim()||pendingFile.name, area:$("rArea").value, projectId:$("rProj").value, fileName:pendingFile.name, size:pendingFile.size, duration, notes:[], ts:Date.now()});
+    let backing = null;
+    if(pendingBacking){ await blobPut("bt-"+id, pendingBacking.blob); backing = {name:pendingBacking.name, vol:pendingBacking.vol, offset:0, skip:0}; }
+    await put("recordings", id, {title:$("rTitle").value.trim()||pendingFile.name, area:$("rArea").value, projectId:$("rProj").value, fileName:pendingFile.name, size:pendingFile.size, duration, notes:[], backing, ts:Date.now()});
+    pendingBacking = null;
     clearPreview(); pendingFile=null; $("recFile").value=""; $("recCapture").value=""; $("recForm").hidden=true; toast("Aufnahme gespeichert");
   }catch(err){ toast("Die Aufnahme konnte nicht gespeichert werden. Ist auf dem Handy genug Platz frei?"); }
   btn.disabled = false; btn.textContent = "Aufnahme speichern";
@@ -660,16 +700,87 @@ $("cutApply").addEventListener("click", async ()=>{
     const a = cut.a??0, b = cut.b??waveBuf.duration, wav = toWav(waveBuf, a, b);
     await blobPut(r.id, wav);
     const notes = (r.notes||[]).filter(n=>n.t>=a && n.t<=b).map(n=>Object.assign({}, n, {t:Math.floor(n.t-a)}));
-    await put("recordings", r.id, Object.assign({}, r, {duration:b-a, size:wav.size, fileName:(r.fileName||"aufnahme").replace(/\.[^.]+$/,"")+".wav", notes}));
+    const backing = r.backing ? Object.assign({}, r.backing, {skip:(r.backing.skip||0)+a}) : r.backing;
+    await put("recordings", r.id, Object.assign({}, r, {duration:b-a, size:wav.size, fileName:(r.fileName||"aufnahme").replace(/\.[^.]+$/,"")+".wav", notes, backing}));
     cut = {a:null,b:null}; audioFor = null; await showRec(r.id); toast("Zugeschnitten");
   }catch(e){ toast("Das Schneiden hat nicht geklappt."); }
   btn.textContent = "Zuschneiden"; cutText();
 });
+/* Backing-Track in der Detailansicht: mischen, anhören, exportieren */
+let detBt = null, mixBuf = null, mixUrl = null, mixTimer = null;
+function curBacking(){ const r = data.recordings.find(x=>x.id===openRec); return r && r.backing; }
+async function makeMix(){
+  const b = curBacking(); if(!waveBuf || !detBt || !b) return null;
+  const off = (b.offset||0)/1000, skip = b.skip||0, sr = waveBuf.sampleRate;
+  const len = Math.ceil(Math.max(waveBuf.duration - off, 0.1) * sr);
+  const oc = new OfflineAudioContext(2, len, sr);
+  const v = oc.createBufferSource(); v.buffer = waveBuf; v.connect(oc.destination); v.start(0, off);
+  const t = oc.createBufferSource(), g = oc.createGain(); t.buffer = detBt; g.gain.value = (b.vol??70)/100; t.connect(g).connect(oc.destination); t.start(0, skip);
+  return await oc.startRendering();
+}
+async function refreshMix(){
+  const on = $("mixOn").checked && detBt;
+  const audio = $("dAudio"), wasT = audio.currentTime||0;
+  if(mixUrl){ URL.revokeObjectURL(mixUrl); mixUrl = null; }
+  mixBuf = on ? await makeMix() : null;
+  if(mixBuf){ mixUrl = URL.createObjectURL(toWav(mixBuf)); audio.src = mixUrl; }
+  else if(audioUrl){ audio.src = audioUrl; }
+  audio.currentTime = Math.min(wasT, audio.duration||wasT);
+}
+async function loadBacking(r){
+  detBt = null; mixBuf = null; $("mixBox").hidden = !r.backing;
+  if(!r.backing) return;
+  $("mixName").textContent = r.backing.name || "";
+  $("mixVol").value = r.backing.vol ?? 70; $("mixOff").value = r.backing.offset || 0; $("mixOffVal").textContent = (r.backing.offset||0) + " ms";
+  try{ const bl = await blobGet("bt-"+r.id); if(bl) detBt = await ac().decodeAudioData(await bl.arrayBuffer()); }catch(e){ detBt = null; }
+  if(!detBt){ $("mixBox").hidden = true; return; }
+}
+function saveBacking(patch){
+  const r = data.recordings.find(x=>x.id===openRec); if(!r || !r.backing) return;
+  const nb = Object.assign({}, r.backing, patch);
+  put("recordings", r.id, Object.assign({}, r, {backing: nb})).catch(()=>{});
+  r.backing = nb;
+  clearTimeout(mixTimer); mixTimer = setTimeout(refreshMix, 350);
+}
+$("mixOn").addEventListener("change", refreshMix);
+$("mixVol").addEventListener("input", e=>saveBacking({vol:Number(e.target.value)}));
+$("mixOff").addEventListener("input", e=>{ $("mixOffVal").textContent = e.target.value + " ms"; saveBacking({offset:Number(e.target.value)}); });
+
+function exportBuf(){ return ($("mixOn").checked && mixBuf) ? mixBuf : waveBuf; }
+function download(blob, name){
+  const u = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u), 15000);
+}
+function fileBase(){ const r = data.recordings.find(x=>x.id===openRec); return ((r&&r.title)||"aufnahme").replace(/[\\/:*?"<>|]+/g,"-"); }
 $("exportWav").addEventListener("click", ()=>{
-  const r = data.recordings.find(x=>x.id===openRec); if(!r || !waveBuf){ toast("Die Aufnahme ist noch nicht geladen."); return; }
-  const wav = toWav(waveBuf), u = URL.createObjectURL(wav), a = document.createElement("a");
-  a.href = u; a.download = (r.title||"aufnahme").replace(/[\\/:*?"<>|]+/g,"-") + ".wav"; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(u), 10000); toast("WAV-Datei wird gespeichert");
+  const buf = exportBuf(); if(!buf){ toast("Die Aufnahme ist noch nicht geladen."); return; }
+  const wav = toWav(buf); download(wav, fileBase()+".wav"); $("exportInfo").textContent = `WAV · ${mb(wav.size)}`; toast("WAV-Datei wird gespeichert");
+});
+let lameReady = null;
+function loadLame(){
+  if(window.lamejs && window.lamejs.Mp3Encoder) return Promise.resolve();
+  if(!lameReady) lameReady = new Promise((res,rej)=>{ const sc = document.createElement("script"); sc.src = "assets/vendor/lame.min.js"; sc.onload = res; sc.onerror = ()=>{ lameReady = null; rej(); }; document.head.appendChild(sc); });
+  return lameReady;
+}
+async function toMp3(buf, kbps=160){
+  await loadLame();
+  const ch = Math.min(2, buf.numberOfChannels), sr = buf.sampleRate, enc = new lamejs.Mp3Encoder(ch, sr, kbps);
+  const conv = d=>{ const o = new Int16Array(d.length); for(let i=0;i<d.length;i++){ const v = Math.max(-1, Math.min(1, d[i])); o[i] = v<0 ? v*0x8000 : v*0x7fff; } return o; };
+  const L = conv(buf.getChannelData(0)), R = ch>1 ? conv(buf.getChannelData(1)) : null, out = [], step = 1152;
+  for(let i=0;i<L.length;i+=step){
+    const l = L.subarray(i,i+step), m = R ? enc.encodeBuffer(l, R.subarray(i,i+step)) : enc.encodeBuffer(l);
+    if(m.length) out.push(m);
+    if(i % (step*400) === 0){ $("exportInfo").textContent = `MP3 wird erstellt … ${Math.round(i/L.length*100)} %`; await new Promise(r=>setTimeout(r,0)); }
+  }
+  const end = enc.flush(); if(end.length) out.push(end);
+  return new Blob(out, {type:"audio/mpeg"});
+}
+$("exportMp3").addEventListener("click", async ()=>{
+  const buf = exportBuf(); if(!buf){ toast("Die Aufnahme ist noch nicht geladen."); return; }
+  const btn = $("exportMp3"); btn.disabled = true;
+  try{ const mp3 = await toMp3(buf); download(mp3, fileBase()+".mp3"); $("exportInfo").textContent = `MP3 · ${mb(mp3.size)}`; toast("MP3-Datei wird gespeichert"); }
+  catch(e){ $("exportInfo").textContent = ""; toast("MP3 konnte nicht erstellt werden. Versuch es mit WAV."); }
+  btn.disabled = false;
 });
 
 let audioUrl = null, audioFor = null;
@@ -684,7 +795,8 @@ async function showRec(id){
     $("dMissing").hidden = !!blob; audio.hidden = !blob;
     if(blob){ audioUrl = URL.createObjectURL(blob); audio.src = audioUrl; }
     $("wave").hidden = !blob; $("editCard").hidden = !blob; cut = {a:null,b:null}; cutText();
-    if(blob) loadWave(blob);
+    $("mixBox").hidden = true; detBt = null; mixBuf = null; $("exportInfo").textContent = "";
+    if(blob){ const r0 = data.recordings.find(x=>x.id===id); await loadWave(blob); if(r0) await loadBacking(r0); if(detBt) await refreshMix(); }
   }
   renderDetail();
 }
@@ -714,7 +826,7 @@ $("recDelete").addEventListener("click", async ()=>{
   const btn = $("recDelete");
   if(confirmRec !== openRec){ confirmRec = openRec; btn.textContent = "Wirklich löschen?"; setTimeout(()=>{ confirmRec=null; btn.textContent="Aufnahme löschen"; }, 3000); return; }
   const id = openRec;
-  try{ await del("recordings", id); try{ await blobDel(id); }catch(e){} confirmRec=null; btn.textContent="Aufnahme löschen"; closeRec(); toast("Aufnahme gelöscht"); }catch(e){}
+  try{ await del("recordings", id); try{ await blobDel(id); await blobDel("bt-"+id); }catch(e){} confirmRec=null; btn.textContent="Aufnahme löschen"; closeRec(); toast("Aufnahme gelöscht"); }catch(e){}
 });
 
 /* ---------- Klicks ---------- */
