@@ -109,6 +109,11 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
     <p class="now" id="clock" style="font-size:22px;color:var(--accent);margin:0 0 10px"></p>
     <p class="lead">Halte fest, was dir gerade einfällt. Alles landet im gemeinsamen Gedächtnis.</p>
     <form class="card" id="captureForm" style="margin-top:22px">
+      <div id="daily" style="display:grid;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--line)">
+        <span class="l" style="color:var(--accent)">Idee des Tages</span>
+        <p id="dailyText" style="margin:0;font:500 17px/1.4 var(--display)"></p>
+        <div class="row" style="gap:6px"><button type="button" class="ghost" id="dailyTake" style="padding-left:0">Übernehmen</button><button type="button" class="ghost" id="dailyAsk">Mit KI</button><button type="button" class="ghost" id="dailyNext">Andere</button></div>
+      </div>
       <label class="l" for="ideaText">Neue Idee</label>
       <textarea class="bare" id="ideaText" placeholder="z. B. Hook-Zeile für den Refrain, Thema für die nächste Folge …"></textarea>
       <div class="row">
@@ -148,7 +153,7 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
       <label class="l" for="pNext">Nächster Schritt</label>
       <input type="text" id="pNext" placeholder="z. B. Strophe 2 fertig schreiben">
       <label class="l" for="pNotes">Notizen</label>
-      <textarea id="pNotes" placeholder="Gedanken, Akkorde, Gäste, Termine …"></textarea>
+      <textarea id="pNotes" rows="12" placeholder="Gedanken, Akkorde, Songtext, Gäste, Termine …"></textarea>
       <div class="row"><button type="submit">Speichern</button><button type="button" class="sec" id="pCancel">Abbrechen</button><span class="spacer"></span><button type="button" class="danger" id="pDelete" hidden>Löschen</button></div>
     </form>
     <h2>Bereich</h2>
@@ -350,6 +355,7 @@ function render(){
   rp.value = keep;
 
   if(openRec) renderDetail();
+  renderDaily();
 }
 
 /* ---------- Start & Ideen ---------- */
@@ -365,6 +371,61 @@ $("captureForm").addEventListener("submit", async e=>{
   const t = $("ideaText"), text = t.value.trim(); if(!text){ t.focus(); return; }
   try{ await put("ideas", newId("i"), {area:$("ideaArea").value, text, ts:Date.now()}); t.value=""; toast("Idee gespeichert"); }catch(e){}
 });
+
+/* ---------- Idee des Tages ---------- */
+const DAILY = [
+  ["song","Schreib vier Zeilen nur aus Dingen, die du heute gesehen hast – kein einziges Gefühlswort, nur Bilder."],
+  ["song","Nimm die letzte Zeile deines Refrains und dreh sie um: Was wäre die Antwort darauf?"],
+  ["song","Lern heute den Akkord A13 und probier ihn als Ersatz für A7 in einem Blues in A."],
+  ["song","Spiel ein Zwölftakt-Blues-Schema in D (D7 – G7 – A7) und summ eine Melodie, ohne Text."],
+  ["song","Schreib eine Bridge, die nur aus Fragen besteht."],
+  ["song","Probier die Wechseldominante: Vor dem A7 ein E7 – wie verändert das deine Strophe?"],
+  ["song","Such dir ein Wort mit drei Bedeutungen und bau einen Hook darum."],
+  ["song","Schreib eine Strophe aus Sicht des Zimmers, in dem du sitzt."],
+  ["song","Lern heute die Moll-Pentatonik in deiner Lieblingstonart und improvisier zwei Minuten darüber."],
+  ["song","Nimm einen Satz aus einem Gespräch von heute und mach ihn zur ersten Zeile eines Songs."],
+  ["song","Ersetze in einem fertigen Song ein Dur- durch ein Moll-Gefühl: Was erzählt die Strophe dann?"],
+  ["song","Schreib einen Call-and-Response-Refrain, wie im frühen Blues: Frage – Antwort – Frage – Antwort."],
+  ["voice","Sing eine Tonleiter auf „ng“ (wie in „sing“) – fünf Minuten, ganz leise, ganz locker."],
+  ["voice","Nimm deinen Refrain einmal flüsternd und einmal mit voller Stimme auf. Was trägt mehr?"],
+  ["voice","Übe heute Blue Notes: Sing die kleine Terz über einem Dur-Akkord und lass sie langsam nach oben ziehen."],
+  ["voice","Atemübung: 4 Sekunden ein, 7 halten, 8 auf „ssss“ aus. Dreimal, dann singen."],
+  ["voice","Sing eine Phrase dreimal mit drei verschiedenen Betonungen. Welche glaubst du selbst?"],
+  ["podcast","Notier drei Dinge, die dich diese Woche reich gemacht haben, ohne dass sie Geld gekostet haben – Stoff für eine Folge."],
+  ["podcast","Welche Frage würdest du einem Gast in „Rich without Money“ als Erstes stellen?"],
+  ["podcast","Schreib einen 30-Sekunden-Einstieg für Folge 2, der mit einem Geräusch beginnt."],
+  ["podcast","Welche Musik von dir könnte als Jingle zwischen zwei Podcast-Teilen laufen?"],
+  ["podcast","Sammle eine kleine Geschichte aus deinem Alltag, die zeigt: Glück kostet nichts."],
+  ["podcast","Säule Musik: Welcher kostenlose Musikmoment hat dich zuletzt reich gemacht? Mach daraus einen Gratis-Tipp."],
+  ["podcast","Säule Bewegung: Geh heute ohne Kopfhörer laufen und sprich danach 60 Sekunden ins Handy, was du gehört hast."],
+  ["podcast","Säule Gemeinschaft: Wen könntest du als Gast fragen, was ihn reich macht, ohne dass es Geld ist?"],
+  ["podcast","Säule Natur & Kreativität: Mach ein Foto auf einem Spaziergang und schreib drei Sätze dazu – Einstieg für eine Folge."],
+  ["podcast","Sprich dein Intro heute zweimal ein: einmal die lange, einmal die kurze Variante. Welche klingt mehr nach dir?"],
+  ["song","Könnte „My best part“ oder „You're with me“ als Musik-Beispiel in einer Podcast-Folge laufen? Welche Zeile passt zu „reich ohne Geld“?"],
+  ["audio","Nimm heute ein Geräusch aus deiner Umgebung auf, das als Intro taugen könnte."],
+  ["audio","Nimm einen Song nur mit Stimme und Fingerschnippen auf – wie in einer Late-Night-Jazzbar."],
+  ["audio","Hör dir deine letzte Aufnahme an und setz drei Notizen: was gut ist, was weg kann, was fehlt."],
+  ["audio","Teste heute zwei Plätze im Raum für Aufnahmen und vergleich den Klang."],
+];
+function dailyPool(){
+  const pool = DAILY.slice();
+  const projs = data.projects.filter(p=>p.status!=="Fertig");
+  const songs = projs.filter(p=>p.area==="song"), pods = projs.filter(p=>p.area==="podcast");
+  songs.forEach(sg=>pods.forEach(pd=>pool.push(["podcast",`Verbinde „${sg.title}“ mit „${pd.title}“: Wie könnte der Song in der Folge vorkommen?`])));
+  songs.forEach(sg=>{ pool.push(["song",`Schreib für „${sg.title}“ eine neue zweite Strophe, die eine kleine Geschichte erzählt.`]); pool.push(["voice",`Sing den Refrain von „${sg.title}“ eine Terz höher. Passt das besser zu deiner Stimme?`]); });
+  data.ideas.slice(0,20).forEach(i=>pool.push([i.area,`Nimm deine Idee „${i.text.slice(0,60)}${i.text.length>60?"…":""}“ wieder auf und mach heute einen kleinen Schritt daran.`]));
+  return pool;
+}
+let dailyShift = 0, dailyCurrent = null;
+function renderDaily(){
+  const pool = dailyPool(), d = new Date();
+  const day = Math.floor((d - new Date(d.getFullYear(),0,0))/864e5) + d.getFullYear()*366;
+  dailyCurrent = pool[((day*7919 + dailyShift) % pool.length + pool.length) % pool.length];
+  $("dailyText").textContent = dailyCurrent[1];
+}
+$("dailyTake").addEventListener("click", ()=>{ if(!dailyCurrent) return; $("ideaText").value = dailyCurrent[1]; $("ideaArea").value = dailyCurrent[0]; $("ideaText").focus(); });
+$("dailyAsk").addEventListener("click", ()=>{ if(dailyCurrent) askAI(`Idee des Tages: ${dailyCurrent[1]}\n\nHilf mir, das heute konkret umzusetzen.`); });
+$("dailyNext").addEventListener("click", ()=>{ dailyShift++; renderDaily(); });
 
 /* ---------- Projekte ---------- */
 function openProjForm(p){
@@ -597,13 +658,13 @@ greet(); route(); render();
 
 (async ()=>{
   try{ db = window.claude && window.claude.use ? await window.claude.use("db") : null; }catch(e){ db = null; }
-  if(!db){ mode = "local"; localLoad(); render(); seedPodcast(); return; }
+  if(!db){ mode = "local"; localLoad(); render(); seedPodcast(); seedAll(); return; }
   const timer = setTimeout(()=>{ if(mode==="loading"){ toast("Die Daten laden gerade langsam. Bitte kurz warten."); } }, 10000);
   const seen = new Set();
   COLLS.forEach(c=>db.collection(c).onSnapshot(snap=>{
     data[c] = snap.docs.map(d=>Object.assign({}, d.data(), {id:d.id}));
     seen.add(c);
-    if(seen.size >= COLLS.length && mode==="loading"){ mode = "db"; clearTimeout(timer); migrate(); seedPodcast(); }
+    if(seen.size >= COLLS.length && mode==="loading"){ mode = "db"; clearTimeout(timer); migrate(); seedPodcast(); seedAll(); }
     if(mode!=="loading") render();
   }, ()=>{ clearTimeout(timer); mode = "local"; db = null; localLoad(); render(); toast("Die Datenbank ist gerade nicht erreichbar. Ich speichere vorerst nur in diesem Browser."); }));
 })();
@@ -620,6 +681,128 @@ async function seedPodcast(){
       notes:"Stand Dezember: Skript für Folge 1 ist fertig.\nPause bis Anfang Januar, dann Start.\nBis dahin vorbereiten: Technik und Raum testen, Intro/Outro festlegen, Folge 2 skizzieren.",
       ts:Date.now(), created:Date.now()});
   }catch(e){}
+}
+
+/* Inhalte, die einmalig in die App kommen (danach frei änderbar oder löschbar) */
+const SEEDS = [
+  {coll:"projects", id:"p-song-withme", title:"You're with me", area:"song", status:"In Arbeit",
+   next:"Melodie zum Refrain aufnehmen und Strophe 2 vertonen", notes:`Akkorde: D7 – E7 – A7 – D
+
+STROPHE 1
+Yes, baby, see, it's you and me,
+you know everything is true.
+I sit here alone and thinking,
+singing loud because of you.
+
+PRE-CHORUS
+And you say, "Baby, I'm with you,"
+even when the night gets cold.
+I still hear you, I'm not alone,
+your voice is the way back home.
+
+REFRAIN
+'Cause you're with me, you're with me,
+in every word I sing.
+Miles away, but you're with me,
+you're the heart in everything.
+
+STROPHE 2
+Empty room, but it's full of you,
+your laughter in the walls.
+I close my eyes and I find you there,
+you catch me when I fall.
+
+BRIDGE
+No distance and no silence
+can break what's in between.
+You're the warmest thing I've ever known,
+the softest place I've ever been.
+
+REFRAIN
+'Cause you're with me, you're with me,
+in every word I sing.
+Miles away, but you're with me,
+you're the heart in everything.`},
+  {coll:"projects", id:"p-song-bestpart", title:"My best part", area:"song", status:"In Arbeit",
+   next:"Chorus kürzen und Akkorde festlegen", notes:`Für meine Lady.\n\n(Verse 1)
+Inmitten von Beton, wo die Stadt nie schläft,
+da gibt es ein Lächeln, das alle Herzen hebt.
+Nicht Gold in den Haaren, nicht Augen tief und blau,
+es ist die Art, wie sie strahlt, immer echt und treu.
+Ein sanfter Blick, ein Wort, das Trost spendet sacht,
+verwandelt jeden Schatten in strahlendes Licht bei Nacht.
+
+(Chorus)
+Oh, wundervolle Lady, mein Stern in jeder Nacht,
+dein Wesen, so klar und rein, hat mich verzaubert sacht.
+Keine Krone brauchst du, kein Thron aus Edelstein,
+du bist die Königin der Herzen, ganz allein.
+Deine Stärke, deine Güte, ein Lied, das ewig klingt,
+die Liebe, die du gibst, sie ist ein kostbares Ding.
+
+(Verse 2)
+Manchmal schwebt ein Wolkenschatten, der dich leise plagt,
+doch du stehst fest wie Felsen, ungebrochen und unversagt.
+Mit Würde und mit Anmut meisterst du jeden Schritt,
+und jeder, der dich kennt, der geht gerne mit.
+Du siehst das Gute, wo andere nur Dunkelheit sehn',
+und hilfst den Schwachen, wieder aufrecht zu steh'n.
+
+(Chorus)
+
+(Bridge)
+Die Zeit mag vergehen, und Falten mag sie zieh'n,
+doch deine Seele bleibt jung, sie wird niemals verblüh'n.
+Denn Schönheit ist mehr als nur ein flüchtiger Schein,
+sie ist das, was du gibst, dein innerer Sonnenschein.
+
+(Chorus)
+
+(Outro)
+Ja, wundervolle Lady, du bist ein Meisterwerk,
+dein Wert unermesslich, dein Licht niemals verkehrt.
+Für immer in meinem Herzen, soll dein Name strahlen hell,
+die wundervolle Lady, mein Wunder, meine Welt.`},
+  {coll:"projects", id:"p-rwm-konzept", title:"Rich without Money – Podcast-Konzept", area:"podcast", status:"In Arbeit",
+   next:"Themen für Folge 2–5 den Säulen zuordnen", notes:`KONZEPT
+Reichtum misst sich nicht am Kontostand, sondern an dem, was dein Leben erfüllt. Jede Folge nimmt einen Bereich, der Freude macht und (fast) nichts kostet, und zeigt, wie man ihn voll auslebt.
+
+SÄULEN
+• Musik: Playlists, Straßenmusik, Instrument lernen mit Gratis-Tutorials, Konzerte unter freiem Himmel
+• Bewegung: Laufen, Calisthenics, Wandern, Schwimmen im See
+• Gemeinschaft: Freundschaften, Nachbarschaft, gemeinsames Kochen
+• Natur & Kreativität: Fotografieren, Schreiben, Zeichnen, Spaziergänge
+• Gespräche: Gäste erzählen, was sie reich macht, ohne dass es Geld ist
+
+FOLGENAUFBAU (ca. 20 Min.)
+1. Kurzer Einstieg
+2. Thema der Woche
+3. Ein konkreter „Gratis-Tipp“ zum Ausprobieren
+4. Frage zum Mitnehmen: Was machte dich diese Woche reich?
+
+INTRO (ca. 20 Sek.)
+„Willkommen bei Rich Without Money. Hier geht es nicht um Aktien, Autos oder Luxus. Es geht um den Song, der dich mitreißt. Den Lauf im Morgenlicht. Das Lachen mit Freunden. Die besten Dinge im Leben kosten oft nichts, außer deine Aufmerksamkeit. Ich bin [Name], und in diesem Podcast finden wir heraus, wie reich du schon bist. Los geht's."
+
+INTRO KURZ
+„Reich sein ohne Geld? Geht. Ich zeige dir, wie. Willkommen bei Rich Without Money."
+
+VERKNÜPFUNGEN
+• Säule Musik: deine eigenen Songs („You're with me“, „My best part“) als Beispiel oder Jingle
+• Folge 1: „Was heißt eigentlich reich?“`},
+];
+async function seedAll(){
+  await null; // erst nach dem Laden des ganzen Skripts starten
+  for(const sd of SEEDS){
+    try{
+      const flag = "cc-seed-" + sd.id;
+      if(localStorage.getItem(flag) || (sd.id==="p-song-withme" && localStorage.getItem("cc-seed-song-withme"))) continue;
+      localStorage.setItem(flag, "1");
+      if(data[sd.coll].some(x=>x.id===sd.id)) continue;
+      const body = Object.assign({}, sd); delete body.coll; delete body.id;
+      body.ts = Date.now() - SEEDS.indexOf(sd)*1000; body.created = Date.now();
+      await put(sd.coll, sd.id, body);
+    }catch(e){}
+  }
 }
 
 /* Ideen aus Etappe 1 (nur im Browser gespeichert) einmalig übernehmen */
