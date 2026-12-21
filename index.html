@@ -96,6 +96,10 @@ button:disabled{opacity:.5}
 .arrow{min-width:44px;padding:6px 0;font-size:22px;line-height:1}
 .chatbar textarea{flex:1;min-width:0;min-height:48px;max-height:160px}
 .chatbar{align-items:flex-end}
+.mic{min-width:48px;padding:0;display:grid;place-items:center;align-self:flex-end}
+.mic[hidden]{display:none}
+.mic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.mic[aria-pressed="true"]{background:#ff4d4d;color:#fff}
 .chips.wrap{flex-wrap:wrap;overflow:visible;margin:0}
 .card{grid-template-columns:minmax(0,1fr)}
 #kiProj{flex:1 1 auto;min-width:0;width:100%}
@@ -369,11 +373,17 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
       <textarea id="kiReplyText" rows="6" placeholder="Antwort hier einfügen …"></textarea>
       <div id="taskSuggest" hidden style="display:grid;gap:8px"></div>
       <div id="memSuggest" hidden style="display:grid;gap:8px"></div>
-      <div class="row"><button type="button" class="sec" id="kiPaste">Aus Zwischenablage einfügen</button><button type="button" id="kiSave">Im Projekt speichern</button></div>
+      <div class="row"><button type="button" class="sec" id="kiPaste">Aus Zwischenablage einfügen</button><button type="button" class="sec" id="kiRead" hidden>Vorlesen</button><button type="button" id="kiSave">Im Projekt speichern</button></div>
     </div>
+    <div class="card" id="micAsk" hidden style="margin-top:14px">
+      <p style="margin:0">Beim Einsprechen wandelt dein Browser die Sprache in Text um. Bei Chrome kann die Aufnahme dafür an Google gehen. Das Studio speichert keinen Ton. Gesendet wird erst, wenn du auf „Senden“ tippst.</p>
+      <div class="row"><button type="button" id="micYes">Einverstanden</button><button type="button" class="sec" id="micNo">Lieber nicht</button></div>
+    </div>
+    <p class="muted" id="micState" role="status" hidden style="margin:12px 0 0;font-size:14px"><i class="rec-dot"></i> Ich höre zu. Zum Beenden noch einmal aufs Mikrofon tippen.</p>
     <form class="chatbar" id="chatForm">
       <label for="chatInput" hidden>Nachricht</label>
       <textarea id="chatInput" rows="2" placeholder="z. B. Schreib mir eine Bluesstrophe zu …"></textarea>
+      <button type="button" class="sec mic" id="micBtn" aria-label="Einsprechen" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
       <button type="submit" id="chatSend">Senden</button>
     </form>
   </main>
@@ -1479,6 +1489,45 @@ $("ideaAsk").addEventListener("click", ()=>{
   if(!sample && agent.wait) kiShowReply("");
   if(!sample) $("chatLead").textContent = "Wähl ein Projekt und einen Schnellstart – oder schreib selbst. Beim Senden öffnet sich Claude mit deinem Studio-Wissen; die Antwort speicherst du hier im Projekt.";
 })();
+
+/* ---------- Sprache: einsprechen und vorlesen (Funktionen des Browsers, kostenlos) ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition, MIC_OK = "cc-mic-ok";
+let mic = null; // {rec, base, quiet}
+function micUi(on){ $("micBtn").setAttribute("aria-pressed", String(on)); $("micBtn").setAttribute("aria-label", on?"Einsprechen beenden":"Einsprechen"); $("micState").hidden = !on; }
+function micStop(){ const m = mic; mic = null; micUi(false); if(m){ try{ m.rec.abort(); }catch(e){} } }
+function micListen(m){ // nach jeder Sprechpause neu starten, bis der Nutzer beendet
+  const rec = m.rec = new SR(), inp = $("chatInput"); let heard = false;
+  rec.lang = "de-DE"; rec.interimResults = true; rec.continuous = false;
+  m.base = inp.value.trim() ? inp.value.trimEnd()+" " : "";
+  rec.onresult = e=>{ if(mic!==m) return; const t = [...e.results].map(r=>r[0].transcript).join("").trim(); if(!t) return;
+    heard = true; inp.value = m.base + t; inp.dispatchEvent(new Event("input")); inp.scrollTop = inp.scrollHeight; };
+  rec.onerror = e=>{ if(mic!==m || e.error==="no-speech" || e.error==="aborted") return; micStop();
+    toast(e.error==="not-allowed" || e.error==="service-not-allowed" ? "Das Mikrofon ist nicht freigegeben. Erlaub es in den Einstellungen des Browsers." : e.error==="network" ? "Einsprechen braucht eine Internetverbindung." : "Das Einsprechen hat nicht geklappt."); };
+  rec.onend = ()=>{ if(mic!==m) return; m.quiet = heard ? 0 : m.quiet+1; if(m.quiet>=2){ micStop(); return; } setTimeout(()=>{ if(mic===m) micListen(m); }, 150); };
+  try{ rec.start(); }catch(e){ micStop(); toast("Das Einsprechen hat nicht geklappt."); }
+}
+function micStart(){ readStop(); mic = {rec:null, base:"", quiet:0}; micUi(true); micListen(mic); }
+if(SR) $("micBtn").hidden = false;
+$("micBtn").addEventListener("click", ()=>{ if(mic){ micStop(); return; } if(localStorage.getItem(MIC_OK)) micStart(); else { $("micAsk").hidden = false; $("micAsk").scrollIntoView({block:"center"}); } });
+$("micYes").addEventListener("click", ()=>{ try{ localStorage.setItem(MIC_OK,"1"); }catch(e){} $("micAsk").hidden = true; micStart(); });
+$("micNo").addEventListener("click", ()=>{ $("micAsk").hidden = true; });
+let reading = 0;
+function readStop(){ reading++; try{ speechSynthesis.cancel(); }catch(e){} $("kiRead").textContent = "Vorlesen"; }
+function readAloud(text){
+  const clean = memStrip(text).replace(/AUFTRAG[*_]*:[*_]*\s*(.+?)\s*\|/gi, "Auftrag für $1:").replace(/https?:\/\/\S+/g,"Link").replace(/[*_#`>|]/g,"");
+  const parts = clean.split(/\n+|(?<=[.!?…])\s+/).flatMap(x=>x.match(/.{1,180}(?:\s|$)|\S{1,180}/g)||[]).map(x=>x.trim()).filter(Boolean); // kurze Stücke, lange bricht Chrome ab
+  if(!parts.length){ toast("Füg zuerst die Antwort ein."); return; }
+  const run = ++reading; $("kiRead").textContent = "Vorlesen beenden";
+  const next = i=>{ if(run!==reading) return; if(i>=parts.length){ readStop(); return; }
+    const u = new SpeechSynthesisUtterance(parts[i]); u.lang = "de-DE"; const v = speechSynthesis.getVoices().find(x=>/^de/i.test(x.lang)); if(v) u.voice = v;
+    u.onend = ()=>next(i+1); u.onerror = ()=>{ if(run===reading){ readStop(); toast("Das Vorlesen hat nicht geklappt."); } }; speechSynthesis.speak(u); };
+  next(0);
+}
+if("speechSynthesis" in window){ $("kiRead").hidden = false; $("kiRead").addEventListener("click", ()=>{ if($("kiRead").textContent!=="Vorlesen") readStop(); else { micStop(); readAloud($("kiReplyText").value); } }); }
+$("kiSave").addEventListener("click", readStop);
+$("chatForm").addEventListener("submit", micStop, true);
+window.addEventListener("hashchange", ()=>{ micStop(); readStop(); });
+document.addEventListener("visibilitychange", ()=>{ if(document.hidden) micStop(); });
 
 /* ---------- Sicherung: alles in einer Datei (Format: CCSTUDIO1 + Länge + JSON-Kopf + Audiodateien) ---------- */
 const BK_LAST = "cc-lastbackup", BK_SNOOZE = "cc-backup-snooze", BK_DAYS = 7;
