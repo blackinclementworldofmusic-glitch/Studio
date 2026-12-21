@@ -82,6 +82,16 @@ button:disabled{opacity:.5}
 .note-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .ts{font:500 13px var(--mono);font-variant-numeric:tabular-nums;color:var(--accent);background:var(--accent-soft);padding:6px 10px;min-height:36px;border-radius:8px}
 .note-row p{margin:0;overflow-wrap:anywhere}
+.wave{width:100%;height:110px;display:block;border-radius:10px;background:var(--bg);touch-action:none;cursor:pointer}
+.lvl{width:100%;height:10px;border-radius:5px;background:var(--bg);overflow:hidden}
+.lvl i{display:block;height:100%;width:0;background:var(--audio);transition:width .06s linear}
+.lvl.hot i{background:var(--danger)}
+.beat{display:flex;gap:8px;justify-content:center}
+.beat i{width:12px;height:12px;border-radius:50%;background:var(--line)}
+.beat i.on{background:var(--accent)}
+input[type=number]{width:84px;font:16px var(--mono);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+.check{display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px}
+.check input{width:20px;height:20px;accent-color:var(--accent)}
 .banner{font-size:14px;color:var(--muted);border-left:2px solid var(--line);padding:2px 0 2px 12px;margin:16px 0 0}
 .chat{display:grid;gap:12px;margin-top:20px}
 .msg{max-width:88%;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);overflow-wrap:anywhere}
@@ -174,9 +184,18 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
         <button id="recordNow">● Jetzt aufnehmen</button>
         <button class="sec" id="pickFile">Datei wählen</button>
       </div>
+      <details class="card" id="recSettings" style="margin-top:14px">
+        <summary style="cursor:pointer;font-weight:600;min-height:28px">Metronom &amp; Einzählen</summary>
+        <div class="row"><label class="l" for="bpm">Tempo</label><input type="number" id="bpm" min="40" max="240" value="90" inputmode="numeric"><span class="mono muted">BPM</span><button type="button" class="sec" id="clickTest">Probehören</button></div>
+        <label class="check"><input type="checkbox" id="countIn" checked> 4 Schläge einzählen vor der Aufnahme</label>
+        <label class="check"><input type="checkbox" id="clickOn"> Klick während der Aufnahme (Kopfhörer benutzen)</label>
+      </details>
       <div class="card" id="recorder" hidden style="margin-top:14px;justify-items:center;text-align:center">
-        <span class="l" style="color:var(--danger)">● Aufnahme läuft</span>
+        <span class="l" style="color:var(--danger)" id="recState">● Aufnahme läuft</span>
+        <div class="beat" id="beatDots" hidden><i></i><i></i><i></i><i></i></div>
         <span class="now" id="recClock" style="font-size:44px">00:00</span>
+        <div class="lvl" id="lvl" aria-label="Pegel"><i></i></div>
+        <span class="mono muted" id="lvlHint">Pegel</span>
         <button type="button" id="recStop" style="width:100%">Stopp</button>
       </div>
       <form class="card" id="recForm" hidden style="margin-top:14px">
@@ -199,6 +218,7 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
       <h1 id="dTitle" style="margin-top:8px"></h1>
       <div class="meta mono" id="dMeta"></div>
       <div class="card player" style="margin-top:18px">
+        <canvas class="wave" id="wave" aria-label="Wellenform – antippen zum Springen"></canvas>
         <audio id="dAudio" controls preload="metadata"></audio>
         <p class="empty" id="dMissing" hidden style="padding:4px 0">Die Audiodatei liegt nur auf dem Gerät, auf dem du sie hochgeladen hast. Deine Notizen siehst du trotzdem.</p>
         <div class="row" style="align-items:baseline"><span class="l">Position</span><span class="now" id="dNow">00:00</span></div>
@@ -207,6 +227,14 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
           <input type="text" id="noteText" placeholder="z. B. Gitarre zu laut, Ton zu tief …" autocomplete="off">
           <button type="submit" id="noteBtn">Notiz bei 00:00 setzen</button>
         </form>
+      </div>
+      <div class="card" id="editCard" style="margin-top:14px">
+        <span class="l">Schneiden</span>
+        <p class="muted" style="margin:0;font-size:14px">Spring an die Stelle, an der es losgehen soll, und tippe „Anfang hier“. Dann dasselbe fürs Ende.</p>
+        <div class="row"><button type="button" class="sec" id="cutStart">Anfang hier</button><button type="button" class="sec" id="cutEnd">Ende hier</button><span class="mono muted" id="cutInfo"></span></div>
+        <div class="row"><button type="button" id="cutApply" disabled>Zuschneiden</button><button type="button" class="ghost" id="cutReset">Auswahl löschen</button></div>
+        <span class="l" style="margin-top:6px">Exportieren</span>
+        <div class="row"><button type="button" class="sec" id="exportWav">Als WAV speichern</button></div>
       </div>
       <h2>Notizen</h2>
       <div class="notes" id="dNotes"></div>
@@ -465,16 +493,65 @@ $("pickFile").addEventListener("click", ()=>$("recFile").click());
 /* In-App-Aufnahme, wo das Mikrofon erlaubt ist (installierte App); sonst der Rekorder des Handys */
 let mediaRec = null, recStream = null, recChunks = [], recT0 = 0, recTick = null, pendingDuration = 0;
 const canRecord = (()=>{ try{ return window.top===window && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && !!window.MediaRecorder; }catch(e){ return false; } })();
+/* Metronom */
+let actx = null, metroTimer = null, metroNext = 0, metroBeat = 0, lvlRaf = null;
+function ac(){ if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==="suspended") actx.resume(); return actx; }
+function bpm(){ return Math.min(240, Math.max(40, Number($("bpm").value)||90)); }
+function clickAt(t, accent){
+  const c = ac(), o = c.createOscillator(), g = c.createGain();
+  o.frequency.value = accent ? 1600 : 1000; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t+0.002); g.gain.exponentialRampToValueAtTime(0.0001, t+0.06);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t+0.08);
+}
+function showBeat(i){ document.querySelectorAll("#beatDots i").forEach((d,k)=>d.classList.toggle("on", k===i%4)); }
+function startMetro(onBar){ // onBar wird nach 4 Schlägen einmal aufgerufen
+  const c = ac(), spb = 60/bpm(); metroNext = c.currentTime + 0.1; metroBeat = 0; let fired = false;
+  stopMetro();
+  metroTimer = setInterval(()=>{
+    while(metroNext < c.currentTime + 0.12){
+      const b = metroBeat, t = metroNext; clickAt(t, b%4===0);
+      setTimeout(()=>showBeat(b), Math.max(0,(t-c.currentTime)*1000));
+      if(b===3 && onBar && !fired){ fired = true; setTimeout(onBar, Math.max(0,(t+spb-c.currentTime)*1000)); }
+      metroNext += spb; metroBeat++;
+    }
+  }, 25);
+}
+function stopMetro(){ clearInterval(metroTimer); metroTimer = null; }
+$("clickTest").addEventListener("click", ()=>{
+  if(metroTimer){ stopMetro(); $("clickTest").textContent = "Probehören"; return; }
+  startMetro(); $("clickTest").textContent = "Stopp";
+});
+function startLevel(stream){
+  try{
+    const c = ac(), src = c.createMediaStreamSource(stream), an = c.createAnalyser(); an.fftSize = 1024; src.connect(an);
+    const buf = new Float32Array(an.fftSize), bar = $("lvl"), fill = bar.firstElementChild;
+    const loop = ()=>{ an.getFloatTimeDomainData(buf); let pk = 0; for(const v of buf) pk = Math.max(pk, Math.abs(v));
+      fill.style.width = Math.min(100, pk*100) + "%"; bar.classList.toggle("hot", pk > 0.95);
+      $("lvlHint").textContent = pk > 0.95 ? "Zu laut – etwas Abstand zum Mikrofon" : pk < 0.05 ? "Sehr leise" : "Pegel gut";
+      lvlRaf = requestAnimationFrame(loop); };
+    loop();
+  }catch(e){}
+}
 async function startRecording(){
   try{
     recStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
   }catch(e){ toast("Kein Zugriff aufs Mikrofon. Ich öffne den Rekorder des Handys."); $("recCapture").click(); return; }
+  $("recordNow").disabled = true; $("recForm").hidden = true; $("recorder").hidden = false; $("recClock").textContent = "00:00";
+  startLevel(recStream);
+  const useClick = $("clickOn").checked, countIn = $("countIn").checked;
+  $("beatDots").hidden = !(useClick || countIn);
+  if(countIn){
+    $("recState").textContent = "Einzählen …";
+    startMetro(()=>{ if(!useClick){ stopMetro(); } beginRecording(); });
+  } else { if(useClick) startMetro(); beginRecording(); }
+}
+function beginRecording(){
+  $("recState").textContent = "● Aufnahme läuft";
   const type = ["audio/webm;codecs=opus","audio/mp4","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t)) || "";
   mediaRec = new MediaRecorder(recStream, type ? {mimeType:type} : undefined);
   recChunks = [];
   mediaRec.ondataavailable = e=>{ if(e.data && e.data.size) recChunks.push(e.data); };
   mediaRec.onstop = ()=>{
-    clearInterval(recTick); recStream.getTracks().forEach(t=>t.stop());
+    clearInterval(recTick); recStream.getTracks().forEach(t=>t.stop()); stopMetro(); cancelAnimationFrame(lvlRaf);
     $("recorder").hidden = true; $("recordNow").disabled = false;
     const mt = mediaRec.mimeType || type || "audio/webm", ext = mt.includes("mp4") ? "m4a" : "webm";
     const file = new File(recChunks, `aufnahme.${ext}`, {type: mt});
@@ -482,10 +559,12 @@ async function startRecording(){
     takeFile({target:{files:[file]}}, true);
   };
   mediaRec.start(1000); recT0 = Date.now();
-  $("recordNow").disabled = true; $("recForm").hidden = true; $("recorder").hidden = false; $("recClock").textContent = "00:00";
   recTick = setInterval(()=>{ $("recClock").textContent = mmss((Date.now()-recT0)/1000); }, 250);
 }
-$("recStop").addEventListener("click", ()=>{ if(mediaRec && mediaRec.state!=="inactive") mediaRec.stop(); });
+$("recStop").addEventListener("click", ()=>{
+  if(mediaRec && mediaRec.state!=="inactive") mediaRec.stop();
+  else { stopMetro(); cancelAnimationFrame(lvlRaf); if(recStream) recStream.getTracks().forEach(t=>t.stop()); $("recorder").hidden = true; $("recordNow").disabled = false; }
+});
 $("recordNow").addEventListener("click", ()=>{ if(canRecord) startRecording(); else $("recCapture").click(); });
 function takeFile(e, recorded){
   const f = e.target.files && e.target.files[0]; if(!f) return;
@@ -521,6 +600,78 @@ $("recForm").addEventListener("submit", async e=>{
   btn.disabled = false; btn.textContent = "Aufnahme speichern";
 });
 
+/* ---------- Wellenform, Schneiden, WAV ---------- */
+let waveBuf = null, wavePeaks = null, cut = {a:null, b:null}, waveRaf = null;
+async function loadWave(blob){
+  waveBuf = null; wavePeaks = null; drawWave();
+  try{ waveBuf = await ac().decodeAudioData(await blob.arrayBuffer()); }catch(e){ waveBuf = null; }
+  drawWave();
+}
+function drawWave(){
+  const cv = $("wave"), w = cv.clientWidth || 300, h = cv.clientHeight || 110, dpr = window.devicePixelRatio || 1;
+  cv.width = w*dpr; cv.height = h*dpr; const g = cv.getContext("2d"); g.scale(dpr,dpr); g.clearRect(0,0,w,h);
+  const css = getComputedStyle(document.documentElement), col = n=>css.getPropertyValue(n).trim();
+  if(!waveBuf){ g.fillStyle = col("--muted"); g.font = "13px sans-serif"; g.fillText("Wellenform wird geladen …", 12, h/2); return; }
+  const dur = waveBuf.duration, X = t=>t/dur*w;
+  if(!wavePeaks || wavePeaks.length !== Math.floor(w)){
+    const d = waveBuf.getChannelData(0), n = Math.floor(w), step = Math.max(1, Math.floor(d.length/n)); wavePeaks = new Float32Array(n);
+    for(let i=0;i<n;i++){ let m=0; for(let j=i*step, e=Math.min(d.length,(i+1)*step); j<e; j+=4){ const v=Math.abs(d[j]); if(v>m) m=v; } wavePeaks[i]=m; }
+  }
+  if(cut.a!=null || cut.b!=null){ const a = cut.a??0, b = cut.b??dur; g.fillStyle = col("--accent-soft"); g.fillRect(X(a),0,X(b)-X(a),h); }
+  g.fillStyle = col("--audio");
+  for(let i=0;i<wavePeaks.length;i++){ const v = Math.max(1, wavePeaks[i]*(h-8)); g.fillRect(i, (h-v)/2, 1, v); }
+  const r = data.recordings.find(x=>x.id===openRec);
+  g.fillStyle = col("--accent"); (r&&r.notes||[]).forEach(n=>{ g.fillRect(X(n.t)-1,0,2,10); });
+  g.strokeStyle = col("--ink"); g.lineWidth = 2; g.beginPath(); const px = X($("dAudio").currentTime||0); g.moveTo(px,0); g.lineTo(px,h); g.stroke();
+  [cut.a, cut.b].forEach(t=>{ if(t!=null){ g.strokeStyle = col("--accent"); g.beginPath(); g.moveTo(X(t),0); g.lineTo(X(t),h); g.stroke(); } });
+}
+$("wave").addEventListener("pointerdown", e=>{
+  if(!waveBuf) return; const r = $("wave").getBoundingClientRect();
+  $("dAudio").currentTime = Math.max(0, Math.min(1, (e.clientX-r.left)/r.width)) * waveBuf.duration; drawWave();
+});
+function waveLoop(){ drawWave(); if(!$("dAudio").paused) waveRaf = requestAnimationFrame(waveLoop); }
+$("dAudio").addEventListener("play", ()=>{ cancelAnimationFrame(waveRaf); waveLoop(); });
+$("dAudio").addEventListener("seeked", drawWave);
+new ResizeObserver(()=>{ wavePeaks = null; drawWave(); }).observe($("wave"));
+function cutText(){
+  const ok = cut.a!=null && cut.b!=null && cut.b-cut.a > 0.2;
+  $("cutInfo").textContent = (cut.a!=null||cut.b!=null) ? `${mmss(cut.a??0)} – ${mmss(cut.b??(waveBuf?waveBuf.duration:0))}` : "";
+  $("cutApply").disabled = !(waveBuf && (cut.a!=null || cut.b!=null) && ((cut.b??waveBuf.duration)-(cut.a??0) > 0.2));
+}
+$("cutStart").addEventListener("click", ()=>{ cut.a = $("dAudio").currentTime||0; if(cut.b!=null && cut.b<=cut.a) cut.b=null; cutText(); drawWave(); });
+$("cutEnd").addEventListener("click", ()=>{ cut.b = $("dAudio").currentTime||0; if(cut.a!=null && cut.a>=cut.b) cut.a=null; cutText(); drawWave(); });
+$("cutReset").addEventListener("click", ()=>{ cut = {a:null,b:null}; cutText(); drawWave(); });
+function toWav(buf, from=0, to=buf.duration){
+  const sr = buf.sampleRate, ch = Math.min(2, buf.numberOfChannels), s0 = Math.floor(from*sr), s1 = Math.min(buf.length, Math.floor(to*sr)), n = s1-s0;
+  const out = new DataView(new ArrayBuffer(44 + n*ch*2)), str = (o,t)=>{ for(let i=0;i<t.length;i++) out.setUint8(o+i, t.charCodeAt(i)); };
+  str(0,"RIFF"); out.setUint32(4, 36+n*ch*2, true); str(8,"WAVE"); str(12,"fmt "); out.setUint32(16,16,true); out.setUint16(20,1,true);
+  out.setUint16(22,ch,true); out.setUint32(24,sr,true); out.setUint32(28,sr*ch*2,true); out.setUint16(32,ch*2,true); out.setUint16(34,16,true);
+  str(36,"data"); out.setUint32(40,n*ch*2,true);
+  const chans = [...Array(ch)].map((_,c)=>buf.getChannelData(c)); let o = 44;
+  for(let i=s0;i<s1;i++) for(let c=0;c<ch;c++){ const v = Math.max(-1, Math.min(1, chans[c][i])); out.setInt16(o, v<0 ? v*0x8000 : v*0x7fff, true); o += 2; }
+  return new Blob([out], {type:"audio/wav"});
+}
+$("cutApply").addEventListener("click", async ()=>{
+  const r = data.recordings.find(x=>x.id===openRec); if(!r || !waveBuf) return;
+  const btn = $("cutApply");
+  if(btn.dataset.sure !== "1"){ btn.dataset.sure = "1"; btn.textContent = "Wirklich zuschneiden?"; setTimeout(()=>{ btn.dataset.sure=""; btn.textContent="Zuschneiden"; }, 3000); return; }
+  btn.dataset.sure = ""; btn.textContent = "Schneidet …"; btn.disabled = true;
+  try{
+    const a = cut.a??0, b = cut.b??waveBuf.duration, wav = toWav(waveBuf, a, b);
+    await blobPut(r.id, wav);
+    const notes = (r.notes||[]).filter(n=>n.t>=a && n.t<=b).map(n=>Object.assign({}, n, {t:Math.floor(n.t-a)}));
+    await put("recordings", r.id, Object.assign({}, r, {duration:b-a, size:wav.size, fileName:(r.fileName||"aufnahme").replace(/\.[^.]+$/,"")+".wav", notes}));
+    cut = {a:null,b:null}; audioFor = null; await showRec(r.id); toast("Zugeschnitten");
+  }catch(e){ toast("Das Schneiden hat nicht geklappt."); }
+  btn.textContent = "Zuschneiden"; cutText();
+});
+$("exportWav").addEventListener("click", ()=>{
+  const r = data.recordings.find(x=>x.id===openRec); if(!r || !waveBuf){ toast("Die Aufnahme ist noch nicht geladen."); return; }
+  const wav = toWav(waveBuf), u = URL.createObjectURL(wav), a = document.createElement("a");
+  a.href = u; a.download = (r.title||"aufnahme").replace(/[\\/:*?"<>|]+/g,"-") + ".wav"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u), 10000); toast("WAV-Datei wird gespeichert");
+});
+
 let audioUrl = null, audioFor = null;
 async function showRec(id){
   openRec = id; $("recList").hidden = true; $("recDetail").hidden = false; window.scrollTo(0,0);
@@ -532,6 +683,8 @@ async function showRec(id){
     if(openRec !== id) return;
     $("dMissing").hidden = !!blob; audio.hidden = !blob;
     if(blob){ audioUrl = URL.createObjectURL(blob); audio.src = audioUrl; }
+    $("wave").hidden = !blob; $("editCard").hidden = !blob; cut = {a:null,b:null}; cutText();
+    if(blob) loadWave(blob);
   }
   renderDetail();
 }
@@ -546,7 +699,7 @@ function renderDetail(){
   $("dNotes").innerHTML = notes.map(n=>`<div class="note-row"><button class="ts" data-seek="${n.t}">${mmss(n.t)}</button><p>${esc(n.text)}</p><button class="ghost" data-del-note="${esc(n.id)}" aria-label="Notiz löschen">✕</button></div>`).join("")
     || '<p class="empty">Noch keine Notizen. Spiel die Aufnahme ab und halte an der richtigen Stelle fest, was dir auffällt.</p>';
 }
-$("dAudio").addEventListener("timeupdate", ()=>{ const t = mmss($("dAudio").currentTime); $("dNow").textContent = t; $("noteBtn").textContent = `Notiz bei ${t} setzen`; });
+$("dAudio").addEventListener("timeupdate", ()=>{ if($("dAudio").paused) drawWave(); const t = mmss($("dAudio").currentTime); $("dNow").textContent = t; $("noteBtn").textContent = `Notiz bei ${t} setzen`; });
 $("noteForm").addEventListener("submit", async e=>{
   e.preventDefault();
   const r = data.recordings.find(x=>x.id===openRec); if(!r) return;
