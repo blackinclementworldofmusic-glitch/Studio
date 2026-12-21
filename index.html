@@ -102,7 +102,7 @@ button:disabled{opacity:.5}
 .agent summary{font:600 16px var(--display);cursor:pointer;min-height:44px;display:flex;align-items:center}
 .agent[open]{display:grid;gap:12px}
 .agent .rules{margin:0;padding-left:22px;display:grid;gap:6px;font-size:15px}
-#memSuggest[hidden]{display:none!important}
+#memSuggest[hidden],#taskSuggest[hidden]{display:none!important}
 .beat{display:flex;gap:8px;justify-content:center}
 .beat i{width:12px;height:12px;border-radius:50%;background:var(--line)}
 .beat i.on{background:var(--accent)}
@@ -333,9 +333,17 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
     <h1 style="display:flex;align-items:center;gap:10px"><i class="led"></i>KI-Studio</h1>
     <p class="lead" id="chatLead">Wähl ein Projekt und einen Schnellstart – oder schreib selbst.</p>
     <div class="card console" style="margin-top:16px">
+      <label class="l" for="kiWho">Mit wem sprichst du?</label>
+      <select id="kiWho"></select>
+      <p class="muted" id="kiWhoHint" style="margin:0;font-size:14px"></p>
       <div class="row"><label class="l" for="kiProj">Projekt</label><select id="kiProj"></select></div>
       <span class="l">Schnellstart</span>
       <div class="chips wrap" id="kiChips"></div>
+    </div>
+    <div class="card" id="taskBox" hidden style="margin-top:14px">
+      <span class="l">Aufträge im Team</span>
+      <div class="notes" id="taskList"></div>
+      <button type="button" class="sec" id="taskSum" hidden>Ergebnisse zusammenfassen lassen</button>
     </div>
     <details class="card agent" id="agentBox" style="margin-top:14px">
       <summary>Regeln, Gedächtnis &amp; Protokoll</summary>
@@ -359,6 +367,7 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
       <span class="l" style="color:var(--accent)">Antwort speichern</span>
       <p class="muted" id="kiReplyHint" style="margin:0;font-size:14px">Wenn Claude geantwortet hat: Antwort dort kopieren, zurück ins Studio wechseln und hier einfügen.</p>
       <textarea id="kiReplyText" rows="6" placeholder="Antwort hier einfügen …"></textarea>
+      <div id="taskSuggest" hidden style="display:grid;gap:8px"></div>
       <div id="memSuggest" hidden style="display:grid;gap:8px"></div>
       <div class="row"><button type="button" class="sec" id="kiPaste">Aus Zwischenablage einfügen</button><button type="button" id="kiSave">Im Projekt speichern</button></div>
     </div>
@@ -1222,7 +1231,23 @@ function memory(){
   return `IDEEN:\n${ideas.join("\n")||"- keine"}\n\nPROJEKTE:\n${projs.join("\n")||"- keine"}\n\nAUFNAHMEN MIT NOTIZEN:\n${recs.join("\n")||"- keine"}`;
 }
 const SYSTEM = "Du bist der kreative Partner in der Studio-App eines Musikers und Podcasters. Bereiche: Podcast, Songwriting, Aufnahmen, Gesangstraining; die Musik hat viel mit Jazz und Blues zu tun. Antworte auf Deutsch, konkret und praxisnah, ohne Floskeln. Bei Songtexten: Zeilen sauber umbrechen. Nutze das Gedächtnis unten, wenn es zur Frage passt.";
-const agentPrompt = () => `${SYSTEM}\n\nTEAMREGELN (gelten immer):\n${TEAM_RULES.map((r,i)=>`${i+1}. ${r}`).join("\n")}\nWenn du etwas dauerhaft Wichtiges über den Nutzer erfährst, schlag es am Ende in einer eigenen Zeile vor: „MERKEN: …“. Gespeichert wird es erst, wenn er zustimmt.`;
+function koordSystem(){
+  const team = Object.values(AGENTS).filter(a=>a.can).map(a=>`- ${a.name}: ${a.can}`).join("\n");
+  const l = agent.tasks.slice(-12).map(t=>`- [${TASK_ST[t.status]}] ${AGENTS[t.to].name}: ${t.text.slice(0,200)}${t.result?`\n  Ergebnis: ${t.result.slice(0,350)}`:""}`).join("\n");
+  return `Du bist der Koordinator im persönlichen KI-Team des Nutzers. Du besprichst sein Vorhaben mit ihm, zerlegst es in sinnvolle Aufträge und schlägst vor, welcher Agent was übernimmt. Du erledigst die Fachaufgaben nicht selbst und entscheidest nichts allein. Ist etwas unklar, stell zuerst höchstens zwei Fragen. Antworte auf Deutsch, einfach und kurz.
+
+DEIN TEAM:
+${team}
+Was keiner davon kann, sag offen und nenne, was der Nutzer selbst tun muss.
+
+Schlag jeden Auftrag in einer eigenen Zeile genau so vor:
+AUFTRAG: Name des Agenten | vollständige, für sich verständliche Aufgabe
+Verteilt wird erst, wenn der Nutzer den Auftrag in der App freigibt.
+
+BISHERIGE AUFTRÄGE:
+${l||"- keine"}`;
+}
+const agentPrompt = () => `${agent.who==="koord" ? koordSystem() : SYSTEM}\n\nTEAMREGELN (gelten immer):\n${TEAM_RULES.map((r,i)=>`${i+1}. ${r}`).join("\n")}\nWenn du etwas dauerhaft Wichtiges über den Nutzer erfährst, schlag es am Ende in einer eigenen Zeile vor: „MERKEN: …“. Gespeichert wird es erst, wenn er zustimmt.`;
 /* ---------- Agent: Teamregeln, Gedächtnis, Protokoll (bleibt auf diesem Gerät) ---------- */
 const TEAM_RULES = [
   "Nur auf Anweisung arbeiten: ohne Auftrag passiert nichts.",
@@ -1235,10 +1260,17 @@ const TEAM_RULES = [
 ];
 const MEM_KINDS = {wert:"Meine Werte", stil:"Mein Stil", wissen:"Gut zu wissen"};
 const AGENT_LS = "cc-agent-v1", LOG_MAX = 300;
-let agent = {mem:[], log:[]};
+/* Das Team: neue Agenten hier ergänzen, der Koordinator kennt sie dann automatisch */
+const AGENTS = {
+  koord:{name:"Koordinator", hint:"Bespricht dein Vorhaben mit dir und schlägt vor, wer was übernimmt. Verteilt wird erst nach deiner Freigabe."},
+  companion:{name:"Creative Companion", hint:"Spezialist für Kreatives: Musik, Songtexte, Podcast, Gesang.", can:"Songtexte, Hooks, Akkorde und Arrangement, Podcast-Planung und Texte, Feedback zu Aufnahmen anhand der Notizen, Gesangsübungen, Captions und Bild-Prompts. Liefert Texte und Ideen, kann keine Dateien bearbeiten und nichts veröffentlichen."}
+};
+const TASK_ST = {offen:"Offen", laeuft:"In Arbeit", fertig:"Fertig"};
+let agent = {mem:[], log:[], tasks:[], who:"koord", active:"", wait:false};
 function agentParse(raw){
   try{ const r = JSON.parse(raw||"null"); const ok = a => (Array.isArray(a)?a:[]).filter(x=>x && typeof x.id==="string" && typeof x.text==="string");
-    return {mem:ok(r&&r.mem).filter(m=>MEM_KINDS[m.kind]), log:ok(r&&r.log)}; }catch(e){ return {mem:[], log:[]}; }
+    return {mem:ok(r&&r.mem).filter(m=>MEM_KINDS[m.kind]), log:ok(r&&r.log), tasks:ok(r&&r.tasks).filter(t=>AGENTS[t.to] && TASK_ST[t.status]),
+      who:r && AGENTS[r.who] ? r.who : "koord", active:String((r&&r.active)||""), wait:!!(r&&r.wait)}; }catch(e){ return {mem:[], log:[], tasks:[], who:"koord", active:"", wait:false}; }
 }
 function agentSave(){ try{ localStorage.setItem(AGENT_LS, JSON.stringify(agent)); return true; }catch(e){ toast("Speichern hat nicht geklappt. Ist genug Speicher frei?"); return false; } }
 function logAdd(text){ agent.log.push({id:newId("l"), ts:Date.now(), text}); agent.log = agent.log.slice(-LOG_MAX); agentSave(); renderAgent(); }
@@ -1256,6 +1288,54 @@ function renderAgent(){
   $("memList").innerHTML = Object.entries(MEM_KINDS).flatMap(([k,n])=>agent.mem.map((m,i)=>[m,i]).filter(([m])=>m.kind===k).map(([m,i])=>`<div class="note-row"><span class="tag">${n}</span><p>${esc(m.text)}</p><button type="button" class="ghost" data-memdel="${i}" aria-label="Eintrag löschen">✕</button></div>`)).join("") || '<p class="empty">Noch nichts gemerkt. Fang am besten mit deinen Werten an.</p>';
   $("logList").innerHTML = agent.log.slice(-20).reverse().map(l=>`<div class="note-row" style="grid-template-columns:minmax(0,1fr)"><p><span class="muted" style="font-size:13px">${logTime(l.ts)}</span><br>${esc(l.text)}</p></div>`).join("") || '<p class="empty">Noch keine Einträge.</p>';
 }
+/* ---------- Koordinator: Aufträge vorschlagen, freigeben, verteilen ---------- */
+const activeTask = () => agent.tasks.find(t=>t.id===agent.active) || null;
+function setWho(k){ agent.who = k; if(activeTask() && activeTask().to!==k) agent.active = ""; agentSave(); renderWho(); }
+function renderWho(){
+  $("kiWho").innerHTML = Object.entries(AGENTS).map(([k,a])=>`<option value="${k}">${a.name}</option>`).join("");
+  $("kiWho").value = agent.who; $("kiWhoHint").textContent = AGENTS[agent.who].hint;
+  $("chatInput").placeholder = agent.who==="koord" ? "z. B. Ich will nächste Woche eine Podcast-Folge veröffentlichen …" : "z. B. Schreib mir eine Bluesstrophe zu …";
+}
+function renderTasks(){
+  const ord = {laeuft:0, offen:1, fertig:2}, l = agent.tasks.slice().sort((a,b)=>ord[a.status]-ord[b.status] || b.ts-a.ts);
+  $("taskBox").hidden = !l.length; $("taskSum").hidden = !l.some(t=>t.status==="fertig");
+  $("taskList").innerHTML = l.map(t=>`<div class="note-row" style="grid-template-columns:minmax(0,1fr)"><p>${esc(t.text)}</p><div class="meta"><span class="tag">${AGENTS[t.to].name}</span><span class="tag">${TASK_ST[t.status]}</span></div>
+    <div class="row">${t.status==="fertig" ? "" : `<button type="button" data-task="start" data-id="${esc(t.id)}">${t.status==="offen"?"Starten":"Weitermachen"}</button><button type="button" class="sec" data-task="done" data-id="${esc(t.id)}">Erledigt</button>`}<button type="button" class="ghost" data-task="del" data-id="${esc(t.id)}">Löschen</button></div></div>`).join("");
+}
+const TASK_RE = /^[\s>*_\d.-]*AUFTRAG[*_]*:[*_]*\s*(.+?)\s*\|\s*(.+?)[*_\s]*$/gmi;
+const bare = t => t.replace(/[^\p{L}\p{N} ]/gu,"").trim().toLowerCase();
+let taskDone = new Set();
+function renderTaskSuggest(){
+  const box = $("taskSuggest"), list = agent.who!=="koord" ? [] : [...$("kiReplyText").value.matchAll(TASK_RE)].map(m=>({who:m[1].trim(), text:m[2].trim().slice(0,600)})).filter(t=>!taskDone.has(t.who+t.text)).slice(0,8);
+  box.hidden = !list.length; box.innerHTML = list.length ? '<span class="l">Diese Aufträge verteilen?</span>' : "";
+  list.forEach(t=>{
+    const to = Object.keys(AGENTS).find(k=>k!=="koord" && bare(AGENTS[k].name)===bare(t.who)), d = document.createElement("div"); d.style.cssText = "display:grid;gap:8px";
+    d.innerHTML = `<p style="margin:0"><b>${esc(to?AGENTS[to].name:t.who)}:</b> ${esc(t.text)}</p>` + (to ? `<div class="row"><button type="button">Freigeben</button><button type="button" class="sec">Ablehnen</button></div>` : `<p class="muted" style="margin:0;font-size:14px">Dafür gibt es noch keinen Agenten im Team.</p>`);
+    if(to){
+      const [y,n] = d.querySelectorAll("button");
+      y.addEventListener("click", ()=>{
+        agent.tasks.push({id:newId("t"), to, text:t.text, status:"offen", ts:Date.now(), result:""});
+        if(!agentSave()){ agent.tasks.pop(); return; }
+        taskDone.add(t.who+t.text); logAdd(`Koordinator: Auftrag an ${AGENTS[to].name} freigegeben`); renderTasks(); renderTaskSuggest(); toast("Auftrag freigegeben");
+      });
+      n.addEventListener("click", ()=>{ taskDone.add(t.who+t.text); logAdd(`Koordinator: Auftrag an ${AGENTS[to].name} abgelehnt`); renderTaskSuggest(); });
+    }
+    box.appendChild(d);
+  });
+}
+function finishTask(t, result){
+  t.status = "fertig"; t.result = (result||"").slice(0,1500); if(agent.active===t.id) agent.active = "";
+  logAdd(`Auftrag erledigt (${AGENTS[t.to].name})`); renderTasks();
+}
+$("taskList").addEventListener("click", e=>{
+  const b = e.target.closest("[data-task]"), t = b && agent.tasks.find(x=>x.id===b.dataset.id); if(!t) return;
+  if(b.dataset.task==="start"){ kiPrefill(t.text, t.to); agent.active = t.id; agentSave(); toast(`Auftrag liegt bei ${AGENTS[t.to].name}. Tipp auf „Senden“.`); }
+  else if(b.dataset.task==="done") finishTask(t, t.result);
+  else if(!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Wirklich löschen?"; setTimeout(()=>{ if(b.isConnected){ delete b.dataset.sure; b.textContent = "Löschen"; } }, 4000); }
+  else { agent.tasks = agent.tasks.filter(x=>x!==t); if(agent.active===t.id) agent.active = ""; logAdd("Auftrag gelöscht"); renderTasks(); }
+});
+$("taskSum").addEventListener("click", ()=>kiPrefill("Fass mir die Ergebnisse der erledigten Aufträge zusammen und sag mir, was als Nächstes ansteht.", "koord"));
+$("kiWho").addEventListener("change", e=>{ setWho(e.target.value); renderTaskSuggest(); });
 /* Vorschläge der KI („MERKEN: …“) werden nur angezeigt, nie von selbst gespeichert */
 const MEM_RE = /^[\s>*_-]*MERKEN[*_]*:[*_]*\s*(.+?)[*_\s]*$/gmi;
 let memDone = new Set();
@@ -1285,7 +1365,8 @@ $("logCopy").addEventListener("click", async ()=>{
   try{ await navigator.clipboard.writeText(agent.log.map(l=>`${logTime(l.ts)}  ${l.text}`).join("\n")); toast("Protokoll kopiert"); }catch(e){ toast("Kopieren hat nicht geklappt."); }
 });
 $("kiReplyText").addEventListener("input", renderSuggest);
-renderAgent();
+$("kiReplyText").addEventListener("input", renderTaskSuggest);
+renderAgent(); renderWho(); renderTasks();
 function offline(q){
   const low = q.toLowerCase();
   const hit = Object.entries(AREAS).find(([k,a])=>low.includes(a.name.toLowerCase().slice(0,5)));
@@ -1311,7 +1392,8 @@ function renderKi(){
   sel.value = data.projects.some(p=>p.id===cur) ? cur : "";
   $("kiChips").innerHTML = KI_CHIPS.map((c,i)=>`<button type="button" class="chip" data-ki="${i}">${esc(c[0])}</button>`).join("");
 }
-function kiPrefill(text){
+function kiPrefill(text, who="companion"){
+  setWho(who); agent.active = ""; agentSave(); renderTaskSuggest();
   if(location.hash!=="#chat") location.hash = "chat";
   const inp = $("chatInput"); inp.value = text; setTimeout(()=>{ inp.focus(); inp.scrollIntoView({block:"center"}); }, 60);
 }
@@ -1321,12 +1403,12 @@ $("kiChips").addEventListener("click", e=>{
 });
 function kiShowReply(text){
   const p = kiProject();
-  $("kiReply").hidden = false; $("kiReplyText").value = text || ""; renderSuggest();
+  $("kiReply").hidden = false; $("kiReplyText").value = text || ""; renderSuggest(); renderTaskSuggest();
   $("kiSave").textContent = p ? `In „${p.title.slice(0,24)}${p.title.length>24?"…":""}“ speichern` : "Als Idee speichern";
 }
 $("kiProj").addEventListener("change", ()=>{ if(!$("kiReply").hidden) kiShowReply($("kiReplyText").value); });
 $("kiPaste").addEventListener("click", async ()=>{
-  try{ const t = await navigator.clipboard.readText(); if(t){ $("kiReplyText").value = t; renderSuggest(); return; } }catch(e){}
+  try{ const t = await navigator.clipboard.readText(); if(t){ $("kiReplyText").value = t; renderSuggest(); renderTaskSuggest(); return; } }catch(e){}
   $("kiReplyText").focus(); toast("Lange ins Feld drücken und „Einfügen“ wählen.");
 });
 $("kiSave").addEventListener("click", async ()=>{
@@ -1336,6 +1418,8 @@ $("kiSave").addEventListener("click", async ()=>{
     if(p){ await put("projects", p.id, Object.assign({}, p, {notes:`${p.notes?p.notes+"\n\n":""}KI-STUDIO (${stamp})\n${text}`})); toast(`In „${p.title}“ gespeichert`); }
     else { await put("ideas", newId("i"), {text, area:"song", ts:Date.now(), created:Date.now()}); toast("Als Idee gespeichert"); }
     logAdd(p ? `Antwort im Projekt „${p.title}“ gespeichert` : "Antwort als Idee gespeichert");
+    const at = activeTask(); if(at && at.status==="laeuft") finishTask(at, text);
+    agent.wait = false; agentSave();
     say(text); $("kiReplyText").value = ""; $("kiReply").hidden = true;
   }catch(e){ toast("Speichern hat nicht geklappt."); }
 });
@@ -1343,8 +1427,10 @@ async function askAI(q){
   q = (q||"").trim(); if(!q) return;
   if(location.hash!=="#chat") location.hash = "chat";
   if(busy){ busy.abort(); }
-  say(q, true); memDone = new Set();
-  logAdd(`Anfrage an die KI: ${q.length>120 ? [...q].slice(0,120).join("")+"…" : q}`);
+  say(q, true); memDone = new Set(); taskDone = new Set();
+  const at = activeTask(); if(at){ at.status = "laeuft"; renderTasks(); }
+  agent.wait = !sample;
+  logAdd(`Anfrage an ${AGENTS[agent.who].name}: ${q.length>120 ? [...q].slice(0,120).join("")+"…" : q}`);
   const out = say("…");
   const kp = kiProject(); if(kp) q = `${q}\n\n(Aktuelles Projekt: ${kp.title}${kp.next?`, nächster Schritt: ${kp.next}`:""}${kp.notes?`\nNotizen:\n${kp.notes.slice(0,2500)}`:""})`;
   if(!sample){
@@ -1384,6 +1470,7 @@ $("ideaAsk").addEventListener("click", ()=>{
   t.value = ""; kiPrefill(`${text}\n\n(Bereich: ${AREAS[$("ideaArea").value].name})`);
 });
 (async ()=>{ try{ sample = window.claude && window.claude.use ? await window.claude.use("sample") : null; }catch(e){ sample = null; }
+  if(!sample && agent.wait) kiShowReply("");
   if(!sample) $("chatLead").textContent = "Wähl ein Projekt und einen Schnellstart – oder schreib selbst. Beim Senden öffnet sich Claude mit deinem Studio-Wissen; die Antwort speicherst du hier im Projekt.";
 })();
 
@@ -1423,7 +1510,7 @@ async function restoreBackup(file){
   for(const c of COLLS) for(const it of (head.data[c]||[])){ const body = Object.assign({}, it); delete body.id; await put(c, it.id, body); n++; }
   if(head.ls && head.ls[AGENT_LS]){ // zusammenführen statt überschreiben
     const old = agentParse(head.ls[AGENT_LS]), join = (a,b)=>[...new Map([...a,...b].map(x=>[x.id,x])).values()].sort((x,y)=>x.ts-y.ts);
-    agent = {mem:join(old.mem, agent.mem), log:join(old.log, agent.log).slice(-LOG_MAX)}; agentSave(); renderAgent();
+    agent = {...agent, mem:join(old.mem, agent.mem), tasks:join(old.tasks, agent.tasks), log:join(old.log, agent.log).slice(-LOG_MAX)}; agentSave(); renderAgent(); renderTasks();
   }
   Object.entries(head.ls||{}).forEach(([k,v])=>{ if(k===AGENT_LS) return; try{ localStorage.setItem(k, v); }catch(e){} });
   if(!localStorage.getItem(BK_LAST)) localStorage.setItem(BK_LAST, String(head.created||Date.now()));

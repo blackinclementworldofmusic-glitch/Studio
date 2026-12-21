@@ -23,7 +23,12 @@ Später geplant: Claude-API, Audioanalyse, Transkription – nur wenn kostenlos 
 3. Ethische Grundsätze und die Werte des Nutzers einhalten, Konflikte offen ansprechen.
 4. Protokoll führen (in der App: Chat → Regeln, Gedächtnis & Protokoll; im Code: aussagekräftige Commits).
 
+## KI-Team
+- **Koordinator** (`koord`): bespricht Vorhaben, schlägt Aufträge vor (`AUFTRAG: Agent | Aufgabe`), verteilt erst nach Freigabe.
+- **Creative Companion** (`companion`): Kreatives.
+- Neue Agenten in `AGENTS` in `index.html` ergänzen; `can` beschreibt ehrlich, was der Agent kann.
+
 ## Technik
 - Eine Datei `index.html` (Vanilla JS), GitHub Pages aus `main`, PWA (`manifest.json`, `sw.js`).
-- Daten bleiben im Gerät (localStorage `cc-store-v2`, Agent-Gedächtnis und Protokoll `cc-agent-v1`, IndexedDB `cc-audio`).
+- Daten bleiben im Gerät (localStorage `cc-store-v2`, Agent-Gedächtnis, Aufträge und Protokoll `cc-agent-v1`, IndexedDB `cc-audio`).
 - Fahrplan steht in der App als Projekt `p-fahrplan`.
