@@ -17,7 +17,13 @@ Später geplant: Claude-API, Audioanalyse, Transkription – nur wenn kostenlos 
 3. **Professionell**: keine halbfertigen Funktionen; testen, bevor es live geht.
 4. **Datenschutz**: das Repo ist öffentlich – keine persönlichen Daten, E-Mail-Adressen, Passwörter oder Schlüssel in Code oder Commits.
 
+## Teamregeln (gelten für jeden KI-Agenten im Team)
+1. Nur auf Anweisung des Nutzers arbeiten, keine eigenmächtigen Handlungen.
+2. Vorhaben vorher besprechen und absichern; live geht etwas erst nach seinem Ja.
+3. Ethische Grundsätze und die Werte des Nutzers einhalten, Konflikte offen ansprechen.
+4. Protokoll führen (in der App: Chat → Regeln, Gedächtnis & Protokoll; im Code: aussagekräftige Commits).
+
 ## Technik
 - Eine Datei `index.html` (Vanilla JS), GitHub Pages aus `main`, PWA (`manifest.json`, `sw.js`).
-- Daten bleiben im Gerät (localStorage `cc-store-v2`, IndexedDB `cc-audio`).
+- Daten bleiben im Gerät (localStorage `cc-store-v2`, Agent-Gedächtnis und Protokoll `cc-agent-v1`, IndexedDB `cc-audio`).
 - Fahrplan steht in der App als Projekt `p-fahrplan`.

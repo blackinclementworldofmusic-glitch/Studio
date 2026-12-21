@@ -99,6 +99,10 @@ button:disabled{opacity:.5}
 .chips.wrap{flex-wrap:wrap;overflow:visible;margin:0}
 .card{grid-template-columns:minmax(0,1fr)}
 #kiProj{flex:1 1 auto;min-width:0;width:100%}
+.agent summary{font:600 16px var(--display);cursor:pointer;min-height:44px;display:flex;align-items:center}
+.agent[open]{display:grid;gap:12px}
+.agent .rules{margin:0;padding-left:22px;display:grid;gap:6px;font-size:15px}
+#memSuggest[hidden]{display:none!important}
 .beat{display:flex;gap:8px;justify-content:center}
 .beat i{width:12px;height:12px;border-radius:50%;background:var(--line)}
 .beat i.on{background:var(--accent)}
@@ -333,11 +337,29 @@ nav.tabs a[aria-current="page"] svg{stroke:var(--accent)}
       <span class="l">Schnellstart</span>
       <div class="chips wrap" id="kiChips"></div>
     </div>
+    <details class="card agent" id="agentBox" style="margin-top:14px">
+      <summary>Regeln, Gedächtnis &amp; Protokoll</summary>
+      <span class="l">Teamregeln</span>
+      <ol class="rules" id="agentRules"></ol>
+      <span class="l">Gedächtnis</span>
+      <p class="muted" style="margin:0;font-size:14px">Was hier steht, bekommt die KI bei jeder Anfrage mit. Nur du entscheidest, was hineinkommt.</p>
+      <div class="notes" id="memList"></div>
+      <form id="memForm" style="display:grid;gap:8px">
+        <label class="l" for="memKind">Neuer Eintrag</label>
+        <select id="memKind"></select>
+        <textarea id="memText" rows="2" maxlength="400" aria-label="Was soll sich der Agent merken?" placeholder="Was soll sich der Agent merken?"></textarea>
+        <button type="submit" class="sec">Merken</button>
+      </form>
+      <span class="l">Protokoll</span>
+      <div class="notes" id="logList"></div>
+      <button type="button" class="sec" id="logCopy">Protokoll kopieren</button>
+    </details>
     <div class="chat" id="chatLog"></div>
     <div class="card console" id="kiReply" hidden style="margin-top:14px">
       <span class="l" style="color:var(--accent)">Antwort speichern</span>
       <p class="muted" id="kiReplyHint" style="margin:0;font-size:14px">Wenn Claude geantwortet hat: Antwort dort kopieren, zurück ins Studio wechseln und hier einfügen.</p>
       <textarea id="kiReplyText" rows="6" placeholder="Antwort hier einfügen …"></textarea>
+      <div id="memSuggest" hidden style="display:grid;gap:8px"></div>
       <div class="row"><button type="button" class="sec" id="kiPaste">Aus Zwischenablage einfügen</button><button type="button" id="kiSave">Im Projekt speichern</button></div>
     </div>
     <form class="chatbar" id="chatForm">
@@ -1200,6 +1222,70 @@ function memory(){
   return `IDEEN:\n${ideas.join("\n")||"- keine"}\n\nPROJEKTE:\n${projs.join("\n")||"- keine"}\n\nAUFNAHMEN MIT NOTIZEN:\n${recs.join("\n")||"- keine"}`;
 }
 const SYSTEM = "Du bist der kreative Partner in der Studio-App eines Musikers und Podcasters. Bereiche: Podcast, Songwriting, Aufnahmen, Gesangstraining; die Musik hat viel mit Jazz und Blues zu tun. Antworte auf Deutsch, konkret und praxisnah, ohne Floskeln. Bei Songtexten: Zeilen sauber umbrechen. Nutze das Gedächtnis unten, wenn es zur Frage passt.";
+const agentPrompt = () => `${SYSTEM}\n\nTEAMREGELN (gelten immer):\n${TEAM_RULES.map((r,i)=>`${i+1}. ${r}`).join("\n")}\nWenn du etwas dauerhaft Wichtiges über den Nutzer erfährst, schlag es am Ende in einer eigenen Zeile vor: „MERKEN: …“. Gespeichert wird es erst, wenn er zustimmt.`;
+/* ---------- Agent: Teamregeln, Gedächtnis, Protokoll (bleibt auf diesem Gerät) ---------- */
+const TEAM_RULES = [
+  "Nur auf Anweisung arbeiten: ohne Auftrag passiert nichts.",
+  "Nichts eigenmächtig tun: speichern, ändern, löschen, senden oder veröffentlichen nur nach ausdrücklicher Zustimmung.",
+  "Erst besprechen, dann handeln: Vorhaben und mögliche Folgen vorher erklären, bei Unklarheit nachfragen.",
+  "Ethisch handeln: ehrlich, respektvoll, niemandem schaden, Rechte und Privatsphäre anderer achten.",
+  "Die Werte des Nutzers aus dem Gedächtnis berücksichtigen. Bei einem Konflikt offen ansprechen statt still entscheiden.",
+  "Ehrlich bleiben: Unsicheres kennzeichnen, nichts erfinden, Fehler und Bedenken ansprechen.",
+  "Protokoll führen: Anfragen und Entscheidungen werden festgehalten."
+];
+const MEM_KINDS = {wert:"Meine Werte", stil:"Mein Stil", wissen:"Gut zu wissen"};
+const AGENT_LS = "cc-agent-v1", LOG_MAX = 300;
+let agent = {mem:[], log:[]};
+function agentParse(raw){
+  try{ const r = JSON.parse(raw||"null"); const ok = a => (Array.isArray(a)?a:[]).filter(x=>x && typeof x.id==="string" && typeof x.text==="string");
+    return {mem:ok(r&&r.mem).filter(m=>MEM_KINDS[m.kind]), log:ok(r&&r.log)}; }catch(e){ return {mem:[], log:[]}; }
+}
+function agentSave(){ try{ localStorage.setItem(AGENT_LS, JSON.stringify(agent)); return true; }catch(e){ toast("Speichern hat nicht geklappt. Ist genug Speicher frei?"); return false; } }
+function logAdd(text){ agent.log.push({id:newId("l"), ts:Date.now(), text}); agent.log = agent.log.slice(-LOG_MAX); agentSave(); renderAgent(); }
+function memAdd(kind, text){
+  text = text.trim().slice(0,400); if(!text) return false;
+  if(agent.mem.some(m=>m.text.toLowerCase()===text.toLowerCase())){ toast("Das steht schon im Gedächtnis."); return true; }
+  agent.mem.push({id:newId("m"), kind, text, ts:Date.now()});
+  if(!agentSave()){ agent.mem.pop(); return false; }
+  logAdd(`Gedächtnis: Eintrag bei „${MEM_KINDS[kind]}“ gespeichert`); toast("Gemerkt"); return true;
+}
+function agentMemory(){ return Object.entries(MEM_KINDS).map(([k,n])=>{ const l = agent.mem.filter(m=>m.kind===k); return l.length ? `${n}:\n${l.map(m=>"- "+m.text).join("\n")}` : ""; }).filter(Boolean).join("\n") || "- noch leer"; }
+function logTime(ts){ return new Date(ts).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}); }
+function renderAgent(){
+  $("agentRules").innerHTML = TEAM_RULES.map(r=>`<li>${esc(r)}</li>`).join("");
+  $("memList").innerHTML = Object.entries(MEM_KINDS).flatMap(([k,n])=>agent.mem.map((m,i)=>[m,i]).filter(([m])=>m.kind===k).map(([m,i])=>`<div class="note-row"><span class="tag">${n}</span><p>${esc(m.text)}</p><button type="button" class="ghost" data-memdel="${i}" aria-label="Eintrag löschen">✕</button></div>`)).join("") || '<p class="empty">Noch nichts gemerkt. Fang am besten mit deinen Werten an.</p>';
+  $("logList").innerHTML = agent.log.slice(-20).reverse().map(l=>`<div class="note-row" style="grid-template-columns:minmax(0,1fr)"><p><span class="muted" style="font-size:13px">${logTime(l.ts)}</span><br>${esc(l.text)}</p></div>`).join("") || '<p class="empty">Noch keine Einträge.</p>';
+}
+/* Vorschläge der KI („MERKEN: …“) werden nur angezeigt, nie von selbst gespeichert */
+const MEM_RE = /^[\s>*_-]*MERKEN[*_]*:[*_]*\s*(.+?)[*_\s]*$/gmi;
+let memDone = new Set();
+const memStrip = t => t.replace(MEM_RE, "").replace(/\n{3,}/g,"\n\n").trim();
+function renderSuggest(){
+  const list = [...$("kiReplyText").value.matchAll(MEM_RE)].map(m=>m[1].trim().slice(0,400)).filter(t=>!memDone.has(t)).slice(0,3), box = $("memSuggest");
+  box.hidden = !list.length; box.innerHTML = list.length ? '<span class="l">Soll ich mir das merken?</span>' : "";
+  list.forEach(t=>{
+    const d = document.createElement("div"); d.style.cssText = "display:grid;gap:8px";
+    d.innerHTML = `<p style="margin:0">${esc(t)}</p><div class="row"><button type="button">Ja, merken</button><button type="button" class="sec">Nein</button></div>`;
+    const [y,n] = d.querySelectorAll("button");
+    y.addEventListener("click", ()=>{ if(memAdd("wissen", t)){ memDone.add(t); renderSuggest(); } });
+    n.addEventListener("click", ()=>{ memDone.add(t); logAdd("Gedächtnis: Vorschlag der KI abgelehnt"); renderSuggest(); });
+    box.appendChild(d);
+  });
+}
+agent = agentParse(localStorage.getItem(AGENT_LS));
+$("memKind").innerHTML = Object.entries(MEM_KINDS).map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+$("memForm").addEventListener("submit", e=>{ e.preventDefault(); const t = $("memText"); if(!t.value.trim()){ t.focus(); toast("Schreib zuerst etwas ins Feld."); return; } if(memAdd($("memKind").value, t.value)) t.value = ""; });
+$("memList").addEventListener("click", e=>{
+  const b = e.target.closest("[data-memdel]"); if(!b) return;
+  if(!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Löschen?"; setTimeout(()=>{ if(b.isConnected){ delete b.dataset.sure; b.textContent = "✕"; } }, 4000); return; }
+  agent.mem.splice(Number(b.dataset.memdel), 1); logAdd("Gedächtnis: Eintrag gelöscht");
+});
+$("logCopy").addEventListener("click", async ()=>{
+  if(!agent.log.length){ toast("Das Protokoll ist noch leer."); return; }
+  try{ await navigator.clipboard.writeText(agent.log.map(l=>`${logTime(l.ts)}  ${l.text}`).join("\n")); toast("Protokoll kopiert"); }catch(e){ toast("Kopieren hat nicht geklappt."); }
+});
+$("kiReplyText").addEventListener("input", renderSuggest);
+renderAgent();
 function offline(q){
   const low = q.toLowerCase();
   const hit = Object.entries(AREAS).find(([k,a])=>low.includes(a.name.toLowerCase().slice(0,5)));
@@ -1235,20 +1321,21 @@ $("kiChips").addEventListener("click", e=>{
 });
 function kiShowReply(text){
   const p = kiProject();
-  $("kiReply").hidden = false; $("kiReplyText").value = text || "";
+  $("kiReply").hidden = false; $("kiReplyText").value = text || ""; renderSuggest();
   $("kiSave").textContent = p ? `In „${p.title.slice(0,24)}${p.title.length>24?"…":""}“ speichern` : "Als Idee speichern";
 }
 $("kiProj").addEventListener("change", ()=>{ if(!$("kiReply").hidden) kiShowReply($("kiReplyText").value); });
 $("kiPaste").addEventListener("click", async ()=>{
-  try{ const t = await navigator.clipboard.readText(); if(t){ $("kiReplyText").value = t; return; } }catch(e){}
+  try{ const t = await navigator.clipboard.readText(); if(t){ $("kiReplyText").value = t; renderSuggest(); return; } }catch(e){}
   $("kiReplyText").focus(); toast("Lange ins Feld drücken und „Einfügen“ wählen.");
 });
 $("kiSave").addEventListener("click", async ()=>{
-  const text = $("kiReplyText").value.trim(); if(!text){ $("kiReplyText").focus(); toast("Füg zuerst die Antwort ein."); return; }
+  const text = memStrip($("kiReplyText").value); if(!text){ $("kiReplyText").focus(); toast("Füg zuerst die Antwort ein."); return; }
   const p = kiProject(), stamp = new Date().toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"});
   try{
     if(p){ await put("projects", p.id, Object.assign({}, p, {notes:`${p.notes?p.notes+"\n\n":""}KI-STUDIO (${stamp})\n${text}`})); toast(`In „${p.title}“ gespeichert`); }
     else { await put("ideas", newId("i"), {text, area:"song", ts:Date.now(), created:Date.now()}); toast("Als Idee gespeichert"); }
+    logAdd(p ? `Antwort im Projekt „${p.title}“ gespeichert` : "Antwort als Idee gespeichert");
     say(text); $("kiReplyText").value = ""; $("kiReply").hidden = true;
   }catch(e){ toast("Speichern hat nicht geklappt."); }
 });
@@ -1256,19 +1343,20 @@ async function askAI(q){
   q = (q||"").trim(); if(!q) return;
   if(location.hash!=="#chat") location.hash = "chat";
   if(busy){ busy.abort(); }
-  say(q, true);
+  say(q, true); memDone = new Set();
+  logAdd(`Anfrage an die KI: ${q.length>120 ? [...q].slice(0,120).join("")+"…" : q}`);
   const out = say("…");
   const kp = kiProject(); if(kp) q = `${q}\n\n(Aktuelles Projekt: ${kp.title}${kp.next?`, nächster Schritt: ${kp.next}`:""}${kp.notes?`\nNotizen:\n${kp.notes.slice(0,2500)}`:""})`;
   if(!sample){
-    const full = `${SYSTEM}\n\nGEDÄCHTNIS:\n${memory()}\n\nANFRAGE:\n${q}`;
+    const full = `${agentPrompt()}\n\nANFRAGE:\n${q}\n\nWERTE, STIL UND WISSEN:\n${agentMemory()}\n\nGEDÄCHTNIS:\n${memory()}`; // Anfrage vorn: der Link wird hinten gekürzt
     try{ await navigator.clipboard.writeText(full); }catch(e){}
     out.textContent = "Ich öffne Claude mit deinem Prompt und deinem Studio-Gedächtnis. Falls das Feld dort leer ist: lange drücken und „Einfügen“ wählen – der Text ist kopiert. Danach die Antwort hier unten speichern.";
     kiShowReply("");
-    const a = document.createElement("a"); a.href = "https://claude.ai/new?q=" + encodeURIComponent(full.slice(0, 6000)); a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove();
+    const a = document.createElement("a"); a.href = "https://claude.ai/new?q=" + encodeURIComponent(full.slice(0, 6000).replace(/[\uD800-\uDBFF]$/, "")); a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove();
     return;
   }
   history.push({role:"user", content:q});
-  const msgs = history.slice(-12).map((m,i,arr)=> i===arr.length-1 ? {role:"user", content:`${SYSTEM}\n\nGEDÄCHTNIS:\n${memory()}\n\nANFRAGE:\n${m.content}`} : m);
+  const msgs = history.slice(-12).map((m,i,arr)=> i===arr.length-1 ? {role:"user", content:`${agentPrompt()}\n\nWERTE, STIL UND WISSEN:\n${agentMemory()}\n\nGEDÄCHTNIS:\n${memory()}\n\nANFRAGE:\n${m.content}`} : m);
   if(msgs[0].role!=="user") msgs.shift();
   const ctl = busy = new AbortController();
   $("chatSend").textContent = "Stopp";
@@ -1302,7 +1390,7 @@ $("ideaAsk").addEventListener("click", ()=>{
 /* ---------- Sicherung: alles in einer Datei (Format: CCSTUDIO1 + Länge + JSON-Kopf + Audiodateien) ---------- */
 const BK_LAST = "cc-lastbackup", BK_SNOOZE = "cc-backup-snooze", BK_DAYS = 7;
 const allBlobKeys = () => blobOp("readonly", st=>st.getAllKeys());
-function lsKeep(){ const o = {}; for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(k.startsWith("cc-seed-") || k==="cc-recprefs") o[k] = localStorage.getItem(k); } return o; }
+function lsKeep(){ const o = {}; for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(k.startsWith("cc-seed-") || k==="cc-recprefs" || k===AGENT_LS) o[k] = localStorage.getItem(k); } return o; }
 async function makeBackup(){
   const keys = (await allBlobKeys()) || [], files = [], parts = [];
   for(const k of keys){ const b = await blobGet(k); if(b){ files.push({key:String(k), type:b.type||"", size:b.size, name:b.name||""}); parts.push(b); } }
@@ -1333,7 +1421,11 @@ async function restoreBackup(file){
   for(const f of head.files){ const part = file.slice(off, off+f.size); off += f.size; await blobPut(f.key, f.name ? new File([part], f.name, {type:f.type}) : new Blob([part], {type:f.type})); }
   let n = 0;
   for(const c of COLLS) for(const it of (head.data[c]||[])){ const body = Object.assign({}, it); delete body.id; await put(c, it.id, body); n++; }
-  Object.entries(head.ls||{}).forEach(([k,v])=>{ try{ localStorage.setItem(k, v); }catch(e){} });
+  if(head.ls && head.ls[AGENT_LS]){ // zusammenführen statt überschreiben
+    const old = agentParse(head.ls[AGENT_LS]), join = (a,b)=>[...new Map([...a,...b].map(x=>[x.id,x])).values()].sort((x,y)=>x.ts-y.ts);
+    agent = {mem:join(old.mem, agent.mem), log:join(old.log, agent.log).slice(-LOG_MAX)}; agentSave(); renderAgent();
+  }
+  Object.entries(head.ls||{}).forEach(([k,v])=>{ if(k===AGENT_LS) return; try{ localStorage.setItem(k, v); }catch(e){} });
   if(!localStorage.getItem(BK_LAST)) localStorage.setItem(BK_LAST, String(head.created||Date.now()));
   return {n, files:head.files.length, created:head.created};
 }
